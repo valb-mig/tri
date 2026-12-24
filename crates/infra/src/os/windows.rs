@@ -139,7 +139,7 @@ pub fn programs() -> Vec<Program> {
                 name: Path::new(program.name())
                     .file_stem()?
                     .to_string_lossy()
-                    .into_owned(),
+                    .to_lowercase(),
             })
         })
         .collect()

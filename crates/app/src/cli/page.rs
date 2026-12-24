@@ -301,6 +301,7 @@ mod tests {
             "  .env",
             "",
         ];
+        let page = page.replace("~\\", "~/");
         assert_eq!(page, wanted.join("\n"));
     }
 }

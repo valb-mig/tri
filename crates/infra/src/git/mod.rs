@@ -112,7 +112,7 @@ impl Git for Cli {
         let mut changes = read::changes(&ask(tree, &args)?);
         let others = ask(tree, &["ls-files", "--others", "--exclude-standard", "-z"])?;
         changes.extend(read::fields(&others).map(|path| Change {
-            path: os::native(path),
+            path: path.into(),
             kind: Kind::New,
             tracked: false,
             lines: lines(&tree.join(path)),
@@ -136,10 +136,7 @@ impl Git for Cli {
     }
 
     fn patch(&self, tree: &Path, root: &str, change: &Change) -> io::Result<String> {
-        let path = change
-            .path
-            .to_string_lossy()
-            .replace('\\', if cfg!(windows) { "/" } else { "\\" });
+        let path = change.path.to_string_lossy();
         let mut args = vec!["diff"];
         args.extend(PLAIN);
         if change.tracked {

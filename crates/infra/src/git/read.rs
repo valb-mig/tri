@@ -1,5 +1,6 @@
 use std::collections::HashSet;
 use std::io;
+use std::path::PathBuf;
 
 use tri_core::detail::{Change, Commit, Kind, Lines};
 use tri_core::tree::Tree;
@@ -94,7 +95,7 @@ pub fn changes(out: &str) -> Vec<Change> {
                 break;
             };
             list.push(Change {
-                path: os::native(path),
+                path: path.into(),
                 kind: match raw.as_bytes().last() {
                     Some(b'A') => Kind::New,
                     Some(b'D') => Kind::Removed,
@@ -108,7 +109,7 @@ pub fn changes(out: &str) -> Vec<Change> {
         let mut cells = field.splitn(3, '\t');
         let mut number = || cells.next()?.parse().ok();
         let (added, removed) = (number(), number());
-        let path = cells.next().map(os::native);
+        let path = cells.next().map(PathBuf::from);
         let change = list
             .iter_mut()
             .find(|change| Some(&change.path) == path.as_ref());
