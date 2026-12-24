@@ -2,7 +2,9 @@
 
 <h1 align="center">tri</h1>
 
-<p align="center">Lista as worktrees do git na máquina e mostra quais dá para apagar sem perder trabalho. Para quem abre uma worktree por tarefa, ou deixa agentes de IA abrirem, e depois não sabe mais o que tem em cada uma. Janela e terminal, para Linux.</p>
+<p align="center">Lista as worktrees do git na máquina e mostra quais dá para apagar sem perder trabalho. Para quem abre uma worktree por tarefa, ou deixa agentes de IA abrirem, e depois não sabe mais o que tem em cada uma. Janela e terminal, para Linux e Windows.</p>
+
+<p align="center"><a href="https://github.com/valb-mig/tri/actions/workflows/ci.yml"><img src="https://github.com/valb-mig/tri/actions/workflows/ci.yml/badge.svg" alt="CI"></a> <a href="https://github.com/valb-mig/tri/releases/latest"><img src="https://img.shields.io/github/v/release/valb-mig/tri" alt="Última release"></a></p>
 
 <p align="center"><img src="docs/images/list.png" width="820" alt="A lista: quatro worktrees que podem ser apagadas, duas delas marcadas, e a barra embaixo dizendo que isso libera 1,4 GB"></p>
 
@@ -18,15 +20,25 @@
 
 ## Instalar
 
-Requisitos: Linux x86_64, `git` 2.38 ou mais novo e driver Vulkan. Para compilar, `rustup` e `just`.
+Precisa do `git` 2.38 ou mais novo.
+
+**Linux** x86_64, com glibc 2.39 ou mais nova (Ubuntu 24.04, Fedora 40, Arch) e driver Vulkan:
 
 ```sh
-git clone https://github.com/valb-mig/tri
-cd tri
-just install
+curl -fsSL https://github.com/valb-mig/tri/releases/latest/download/install.sh | bash
 ```
 
-Instala em `~/.local`, sem root, com a entrada no menu do sistema. Rodar de novo atualiza. Para remover, apague `~/.local/bin/tri`, `~/.local/share/applications/tri.desktop` e `~/.local/share/icons/hicolor/scalable/apps/io.github.valb-mig.tri.svg`. O tri não guarda nada fora disso.
+**Windows** 10 (1809) ou mais novo, de 64 bits: baixe o [`tri-setup.exe`](https://github.com/valb-mig/tri/releases/latest/download/tri-setup.exe) ou rode no PowerShell:
+
+```powershell
+irm https://github.com/valb-mig/tri/releases/latest/download/install.ps1 | iex
+```
+
+O instalador ainda não é assinado, então o SmartScreen pode avisar: "Mais informações", "Executar assim mesmo". Também há `tri-windows-x86_64.zip`, para usar sem instalar.
+
+Nos dois sistemas a instalação é só do seu usuário, sem administrador, com atalho no menu e o comando `tri`. Instalar de novo atualiza.
+
+Para remover, no Windows use Configurações, Aplicativos. No Linux, apague `~/.local/bin/tri`, `~/.local/share/applications/tri.desktop` e `~/.local/share/icons/hicolor/scalable/apps/io.github.valb-mig.tri.svg`. O tri não guarda nada fora disso.
 
 ## No terminal
 
@@ -62,7 +74,11 @@ Arquivos que o git ignora, como um `.env`, não têm cópia no repositório e s�
 
 Na janela, `Ctrl R` lê o disco de novo, `Esc` volta para a lista e `Ctrl B` esconde a lateral.
 
+O tri procura repos na sua pasta de usuário e, no Windows, também nas pastas dos outros discos e da raiz, até 4 níveis. `TRI_HOME=<pasta>` faz ele olhar só ali.
+
 ## Desenvolvimento
+
+Para compilar, `rustup` e `just`. `just install` compila e instala no Linux.
 
 ```sh
 just dev          # a janela

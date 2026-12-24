@@ -95,3 +95,27 @@
 **Decision.** Usar o `Diff` do kit, lado a lado, com as palavras alteradas em destaque e linhas compridas quebradas. Abaixo de 700 px de largura ele volta para uma coluna. As mudanças ocupam a largura toda da página, e o resumo e o tamanho ficam em cima.
 
 **Consequences.** Seleção, cópia e desenho só do que está visível vêm prontos. O componente rola por dentro e precisa de uma altura, estimada pelo número e pelo comprimento das linhas, até 560 px. As cores de sintaxe pedem um recurso extra do kit para cada linguagem e estão desligadas.
+
+## ADR-013: Windows com a mesma base
+
+**Context.** O tri lia `/proc`, inodes e blocos de disco, que só existem no Linux.
+
+**Decision.** `infra/src/os` junta tudo o que muda entre os sistemas, com um arquivo para cada um e os mesmos nomes nos dois, como no about. No Windows, a pasta de cada processo vem do `sysinfo`, e as informações de arquivo do `winapi-util`; as duas já estavam no `Cargo.lock` por causa do kit. O pacote leva o mesmo binário duas vezes: `tri.exe`, marcado como janela, e `bin/tri.exe`, de terminal.
+
+**Consequences.** Abrir cada arquivo para saber se tem hard link custa caro no Windows, então só os de 64 KB para cima são conferidos. Lá o tamanho é arredondado para 4 KB por arquivo, sem contar compressão do disco. Programas abertos como administrador não aparecem em "Em uso", mas a pasta deles não sai: veja o ADR-014.
+
+## ADR-014: No Windows, quem apaga a pasta é o tri
+
+**Context.** O `git worktree remove` do Windows pode entrar nos atalhos de pasta (junctions) e apagar o que está do outro lado. O pnpm usa junctions no `node_modules`. E, se um arquivo está aberto, a remoção para no meio.
+
+**Decision.** O tri primeiro renomeia a pasta: se algum programa está usando qualquer coisa dentro dela, o Windows recusa e nada é tocado. Depois apaga com a biblioteca padrão do Rust, que remove o atalho sem entrar nele, e só então pede ao git para esquecer a worktree. O `clean` usa o mesmo caminho.
+
+**Consequences.** No Windows o git não faz a segunda conferência de arquivos soltos, então vale a releitura do próprio tri, feita logo antes. Um teste cria os atalhos e confere que o destino fica.
+
+## ADR-015: Instalador em Inno Setup
+
+**Context.** O about já tem um instalador desenhado no próprio script do Inno Setup, no tema do Windows.
+
+**Decision.** Usar o mesmo, com a árvore crescendo na abertura. As telas estão na v2 do mocha. Se o tri está aberto, o instalador fecha a janela; se ele está apagando uma worktree, espera e pergunta. Fechar a janela no meio de uma remoção também não para o trabalho, nos dois sistemas. A tela final avisa quando falta o Git.
+
+**Consequences.** As imagens têm o fundo pintado, porque o Inno troca transparência por preto: mudar a cor pede gerar de novo. `deploy/check.ps1` instala, usa, atualiza e desinstala no CI, com prints. A release só sai com Linux e Windows passando.
