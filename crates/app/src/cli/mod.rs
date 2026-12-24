@@ -20,8 +20,10 @@ use tri_core::tree;
 
 use args::{Line, Task};
 use paint::Paint;
+use tri_infra::git::Cli;
 
 use crate::machine::Machine;
+use crate::words::GITLESS;
 
 struct Bench {
     machine: Machine,
@@ -37,6 +39,10 @@ pub fn run() -> Next {
     let Some(task) = Line::parse().task else {
         return Next::Window;
     };
+    if !Cli.found() {
+        eprintln!("tri: {GITLESS}");
+        return Next::Exit(ExitCode::FAILURE);
+    }
     let bench = Bench {
         machine: Machine::here(),
         paint: Paint::new(io::stdout().is_terminal()),

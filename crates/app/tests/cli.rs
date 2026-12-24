@@ -12,7 +12,7 @@ fn tri(shop: &Shop, args: &[&str]) -> (bool, String) {
         stderr,
     } = Command::new(env!("CARGO_BIN_EXE_tri"))
         .args(args)
-        .env("HOME", &shop.root)
+        .env("TRI_HOME", &shop.root)
         .current_dir(&shop.root)
         .stdin(Stdio::null())
         .output()
@@ -48,15 +48,14 @@ fn one_refusal_keeps_them_all() {
 fn a_tree_in_use_stays_even_when_losing_on_purpose() {
     let shop = Shop::open("cli-busy");
     shop.grow("fix", "main");
-    let mut program = Command::new("sleep")
-        .arg("30")
-        .current_dir(shop.path("fix"))
-        .spawn()
-        .unwrap();
+    let mut program = shop.idle("fix");
     let (done, said) = tri(&shop, &["rm", "fix", "--yes", "--lose"]);
     program.kill().unwrap();
     program.wait().unwrap();
-    assert!(!done && said.contains("aberta em sleep"), "{said}");
+    assert!(
+        !done && said.contains(&format!("aberta em {}", shop::IDLE)),
+        "{said}"
+    );
     assert!(shop.path("fix").exists());
 }
 

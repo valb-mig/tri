@@ -1,4 +1,4 @@
-use std::path::Path;
+use std::path::{MAIN_SEPARATOR, Path};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use tri_core::entry::{Entry, Verdict};
@@ -9,6 +9,9 @@ use tri_core::weight::Weight;
 const UNITS: [&str; 4] = ["KB", "MB", "GB", "TB"];
 const STEP: f64 = 1024.;
 const NOTABLE: u64 = 1 << 20;
+
+pub const GITLESS: &str =
+    "O Git não foi encontrado. Instale o Git (git-scm.com) e abra o tri de novo.";
 
 pub fn title(verdict: Verdict) -> &'static str {
     match verdict {
@@ -177,7 +180,7 @@ pub fn upper(text: &str) -> String {
 
 pub fn short(path: &Path, home: &Path) -> String {
     match path.strip_prefix(home) {
-        Ok(inner) => format!("~/{}", inner.display()),
+        Ok(inner) => format!("~{MAIN_SEPARATOR}{}", inner.display()),
         Err(_) => path.display().to_string(),
     }
 }

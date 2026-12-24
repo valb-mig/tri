@@ -13,7 +13,7 @@ use tri_core::survey::Spot;
 use tri_core::tree;
 use tri_core::weight::Weight;
 
-use super::Desk;
+use super::{Desk, Working, rest};
 use crate::machine::Machine;
 use crate::theme::{self, palette};
 use crate::words::{barrier, loss, many, reason, shared, situation, size, trouble, upper};
@@ -112,6 +112,7 @@ impl Farewell {
         let entries: Vec<Entry> = self.chosen().map(|item| item.entry.clone()).collect();
         let (machine, desk) = (self.machine.clone(), self.desk.clone());
         self.stage = Stage::Working(0);
+        cx.default_global::<Working>().0 += 1;
         cx.notify();
         cx.spawn(async move |farewell, cx| {
             let mut failed = Vec::new();
@@ -146,6 +147,7 @@ impl Farewell {
             .collect();
         let (machine, desk) = (self.machine.clone(), self.desk.clone());
         self.stage = Stage::Working(0);
+        cx.default_global::<Working>().0 += 1;
         cx.notify();
         cx.spawn(async move |farewell, cx| {
             let cleaned = cx.background_spawn(async move {
@@ -462,6 +464,10 @@ fn finish(
         })
         .ok();
     desk.update(cx, |desk, cx| desk.load(cx)).ok();
+    cx.update(|cx| {
+        cx.default_global::<Working>().0 -= 1;
+        rest(cx);
+    });
 }
 
 fn cleaning(item: &Item) -> Div {

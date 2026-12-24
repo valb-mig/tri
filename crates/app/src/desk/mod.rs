@@ -26,7 +26,7 @@ use tri_infra::git::Cli;
 use crate::machine::Machine;
 use crate::theme::{self, palette};
 use crate::ui::{self, Glyph};
-use crate::words::now;
+use crate::words::{GITLESS, now};
 use farewell::{Farewell, Kind};
 use page::Page;
 
@@ -40,7 +40,13 @@ const DIALOG: Pixels = px(520.);
 actions!(desk, [Reload, Home, ToggleSidebar, Quit]);
 
 pub fn bind(cx: &mut App) {
-    cx.on_action(|_: &Quit, cx| cx.quit());
+    cx.on_action(|_: &Quit, cx| {
+        for window in cx.windows() {
+            window
+                .update(cx, |_, window, _| window.remove_window())
+                .ok();
+        }
+    });
     cx.bind_keys([
         KeyBinding::new("ctrl-q", Quit, None),
         KeyBinding::new("ctrl-r", Reload, Some(CONTEXT)),
@@ -48,6 +54,17 @@ pub fn bind(cx: &mut App) {
         KeyBinding::new("escape", Home, Some(CONTEXT)),
         KeyBinding::new("ctrl-b", ToggleSidebar, Some(CONTEXT)),
     ]);
+}
+
+#[derive(Default)]
+struct Working(usize);
+
+impl Global for Working {}
+
+pub fn rest(cx: &mut App) {
+    if cx.windows().is_empty() && cx.default_global::<Working>().0 == 0 {
+        cx.quit();
+    }
 }
 
 pub fn open(cx: &mut App) {
@@ -118,6 +135,9 @@ impl Desk {
     pub fn load(&mut self, cx: &mut Context<Self>) {
         let machine = self.machine.clone();
         let glance = cx.background_spawn(async move {
+            if !Cli.found() {
+                return (Vec::new(), Some(GITLESS.to_owned()));
+            }
             let survey = machine.survey();
             let found = survey.spots(&machine.home.repos());
             let failed: Vec<String> = found
@@ -125,13 +145,15 @@ impl Desk {
                 .iter()
                 .map(|(repo, error)| format!("{}: {error}", repo.display()))
                 .collect();
-            (survey.glance(&found.items), failed)
+            let notice = (!failed.is_empty())
+                .then(|| format!("Não foi possível ler estes repos: {}", failed.join("; ")));
+            (survey.glance(&found.items), notice)
         });
         let machine = self.machine.clone();
         self.loading = Some(cx.spawn(async move |desk, cx| {
-            let (entries, failed) = glance.await;
+            let (entries, notice) = glance.await;
             let mut weighing = entries.clone();
-            let shown = desk.update(cx, |desk, cx| desk.glanced(entries, failed, cx));
+            let shown = desk.update(cx, |desk, cx| desk.glanced(entries, notice, cx));
             if shown.is_err() {
                 return;
             }
@@ -153,7 +175,7 @@ impl Desk {
         cx.notify();
     }
 
-    fn glanced(&mut self, mut entries: Vec<Entry>, failed: Vec<String>, cx: &mut Context<Self>) {
+    fn glanced(&mut self, mut entries: Vec<Entry>, notice: Option<String>, cx: &mut Context<Self>) {
         for entry in &mut entries {
             if let Some(old) = self.entry(&entry.tree.path) {
                 entry.weight = old.weight;
@@ -165,8 +187,7 @@ impl Desk {
         let open = open.filter(|entry| Order::default().block(entry).is_none());
         let open: HashSet<&PathBuf> = open.map(|entry| &entry.tree.path).collect();
         self.chosen.retain(|path| open.contains(path));
-        self.notice = (!failed.is_empty())
-            .then(|| format!("Não foi possível ler estes repos: {}", failed.join("; ")));
+        self.notice = notice;
         if self.page.is_some() && self.shown().is_none() {
             self.page = None;
         }
@@ -348,28 +369,43 @@ impl Render for Desk {
                     .overflow_hidden()
                     .when(!sidebar, |this| this.rounded_l(corners.top_left))
                     .child(
-                        TitleBar::new().h(bar).child(
-                            div()
-                                .flex()
-                                .flex_1()
-                                .min_w_0()
-                                .items_center()
-                                .gap_3()
-                                .when(width >= NARROW, |this| {
-                                    this.child(
-                                        Button::new("fold")
-                                            .ghost()
-                                            .xsmall()
-                                            .icon(Icon::from(Glyph::Sidebar))
-                                            .tooltip("Mostrar ou esconder a lateral")
-                                            .on_click(cx.listener(|desk, _, _, cx| {
-                                                desk.sidebar = !desk.sidebar;
-                                                cx.notify();
-                                            })),
-                                    )
-                                })
-                                .child(self.trail(cx)),
-                        ),
+                        div()
+                            .flex()
+                            .flex_none()
+                            .child(
+                                div().flex_1().min_w_0().child(
+                                    TitleBar::new()
+                                        .h(bar)
+                                        .window_controls(!cfg!(windows))
+                                        .child(
+                                            div()
+                                                .flex()
+                                                .flex_1()
+                                                .min_w_0()
+                                                .items_center()
+                                                .gap_3()
+                                                .when(width >= NARROW, |this| {
+                                                    this.child(
+                                                        Button::new("fold")
+                                                            .ghost()
+                                                            .xsmall()
+                                                            .icon(Icon::from(Glyph::Sidebar))
+                                                            .tooltip(
+                                                                "Mostrar ou esconder a lateral",
+                                                            )
+                                                            .on_click(cx.listener(
+                                                                |desk, _, _, cx| {
+                                                                    desk.sidebar = !desk.sidebar;
+                                                                    cx.notify();
+                                                                },
+                                                            )),
+                                                    )
+                                                })
+                                                .child(self.trail(cx)),
+                                        ),
+                                ),
+                            )
+                            .when(cfg!(windows), |this| this.child(ui::controls(bar, window))),
                     )
                     .children(self.notice.clone().map(|notice| {
                         div()

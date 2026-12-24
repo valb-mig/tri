@@ -32,7 +32,7 @@ fn open<'a>(shop: &Shop, cx: &'a mut TestAppContext) -> Bench<'a> {
         bind(cx);
     });
     let machine = Machine {
-        home: Home(shop.root.clone()),
+        home: Home::new(shop.root.clone()),
     };
     let slot = Rc::new(RefCell::new(None));
     let kept = slot.clone();

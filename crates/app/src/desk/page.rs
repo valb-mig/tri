@@ -260,7 +260,7 @@ impl Desk {
                 div()
                     .min_w_0()
                     .child(heading(tree::name(&path)))
-                    .child(code(short(&path, &self.machine.home.0))),
+                    .child(code(short(&path, &self.machine.home.root))),
             )
             .child(
                 div()

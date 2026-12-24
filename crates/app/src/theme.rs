@@ -13,6 +13,9 @@ const HAZE: f32 = 0.93;
 const SHADE: u32 = 0x00000099;
 const WHITE: u32 = 0xFFFFFF;
 
+pub const CLOSING: u32 = 0xC42B1C;
+pub const CLOSED: u32 = WHITE;
+
 pub struct Palette {
     mode: ThemeMode,
     pub paper: u32,

@@ -1,13 +1,15 @@
 use std::env;
 
 use tri_core::entry::Verdict;
+use tri_infra::os;
 
 #[derive(Clone, Copy)]
 pub struct Paint(bool);
 
 impl Paint {
     pub fn new(terminal: bool) -> Self {
-        Self(terminal && env::var_os("NO_COLOR").is_none_or(|value| value.is_empty()))
+        let plain = env::var_os("NO_COLOR").is_some_and(|value| !value.is_empty());
+        Self(terminal && !plain && os::colors())
     }
 
     pub const NONE: Self = Self(false);

@@ -10,7 +10,7 @@ use std::io::{self, IsTerminal as _};
 use std::process::ExitCode;
 
 use gpui_kit::component::set_locale;
-use tri_infra::launch;
+use tri_infra::os;
 
 use cli::Next;
 
@@ -18,8 +18,8 @@ fn main() -> ExitCode {
     if let Next::Exit(code) = cli::run() {
         return code;
     }
-    if io::stdin().is_terminal() && env::var_os(launch::APART).is_none() {
-        return match launch::apart() {
+    if io::stdin().is_terminal() && env::var_os(os::APART).is_none() {
+        return match os::apart() {
             Ok(()) => ExitCode::SUCCESS,
             Err(error) => {
                 eprintln!("tri: não foi possível abrir a janela: {error}");
@@ -35,9 +35,7 @@ fn main() -> ExitCode {
             theme::install(cx);
             desk::bind(cx);
             cx.on_window_closed(|cx, _| {
-                if cx.windows().is_empty() {
-                    cx.quit();
-                }
+                desk::rest(cx);
             })
             .detach();
             desk::open(cx);

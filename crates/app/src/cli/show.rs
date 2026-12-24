@@ -26,7 +26,7 @@ fn read(show: &Show, bench: &Bench) -> Result<String, String> {
         None => Ok(page::show(
             &entry,
             &detail,
-            &bench.machine.home.0,
+            &bench.machine.home.root,
             bench.paint,
             now(),
         )),

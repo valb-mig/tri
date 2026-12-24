@@ -1,11 +1,12 @@
 use std::cell::OnceCell;
-use std::path::{Path, PathBuf};
+use std::path::{MAIN_SEPARATOR, Path, PathBuf};
 
 use tri_core::port::{Disk as _, Git as _};
 use tri_core::survey::{Found, Spot, Survey};
 use tri_core::tree;
 use tri_infra::disk::Home;
 use tri_infra::git::Cli;
+use tri_infra::os;
 
 pub fn repos(wanted: &str, home: &Home) -> Vec<PathBuf> {
     if let Some(repo) = around(Path::new(wanted)) {
@@ -21,10 +22,11 @@ pub fn trees(wanted: &[String], home: &Home, survey: &Survey) -> Result<Vec<Spot
     let mut found: Vec<Spot> = Vec::new();
     for name in wanted {
         let folder = Path::new(name);
-        let spot = match around(folder).filter(|_| name == "." || name.contains('/')) {
-            Some(repo) => standing(folder, spots(survey, &[repo]))?,
-            None => named(name, known.get_or_init(|| spots(survey, &home.repos())))?,
-        };
+        let spot =
+            match around(folder).filter(|_| name == "." || name.contains(['/', MAIN_SEPARATOR])) {
+                Some(repo) => standing(folder, spots(survey, &[repo]))?,
+                None => named(name, known.get_or_init(|| spots(survey, &home.repos())))?,
+            };
         if !found.contains(&spot) {
             found.push(spot);
         }
@@ -80,7 +82,7 @@ fn spots(survey: &Survey, repos: &[PathBuf]) -> Vec<Spot> {
 }
 
 fn standing(folder: &Path, spots: Vec<Spot>) -> Result<Spot, String> {
-    let folder = folder.canonicalize().map_err(|error| error.to_string())?;
+    let folder = os::real(folder).map_err(|error| error.to_string())?;
     spots
         .into_iter()
         .filter(|spot| folder.starts_with(&spot.tree.path))

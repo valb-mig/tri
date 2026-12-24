@@ -42,7 +42,16 @@ impl Desk {
             .border_color(rgba(palette().rim))
             .rounded_tl(corners.top_left)
             .rounded_bl(corners.bottom_left)
-            .child(div().px_3().pt_3().child(all))
+            .when(cfg!(windows), |this| {
+                let drag = div().id("drag").h(px(12.)).w_full();
+                this.child(drag.window_control_area(WindowControlArea::Drag))
+            })
+            .child(
+                div()
+                    .px_3()
+                    .when(!cfg!(windows), |this| this.pt_3())
+                    .child(all),
+            )
             .child(
                 div()
                     .px_5()

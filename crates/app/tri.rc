@@ -1,0 +1,18 @@
+1 ICON "../../assets/logo/tri.ico"
+
+1 VERSIONINFO
+BEGIN
+  BLOCK "StringFileInfo"
+  BEGIN
+    BLOCK "041604B0"
+    BEGIN
+      VALUE "FileDescription", "tri"
+      VALUE "ProductName", "tri"
+      VALUE "CompanyName", "valb-mig"
+    END
+  END
+  BLOCK "VarFileInfo"
+  BEGIN
+    VALUE "Translation", 0x0416, 1200
+  END
+END
