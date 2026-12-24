@@ -4,7 +4,7 @@ use tri_core::entry::Entry;
 use tri_core::weight::Weight;
 
 use super::args::Clean;
-use super::{Desk, ask, find, head, inner};
+use super::{Bench, ask, find, head, inner};
 use crate::words::{shared, size};
 
 struct Job {
@@ -12,9 +12,9 @@ struct Job {
     builds: Vec<(PathBuf, Weight)>,
 }
 
-pub fn run(clean: &Clean, desk: &Desk) -> Result<(), String> {
-    let survey = desk.survey();
-    let spots = find::trees(&clean.trees, &desk.home, &survey)?;
+pub fn run(clean: &Clean, bench: &Bench) -> Result<(), String> {
+    let survey = bench.machine.survey();
+    let spots = find::trees(&clean.trees, &bench.machine.home, &survey)?;
     let jobs: Vec<Job> = survey
         .glance(&spots)
         .into_iter()
@@ -29,7 +29,7 @@ pub fn run(clean: &Clean, desk: &Desk) -> Result<(), String> {
         return Ok(());
     }
     for job in &jobs {
-        print!("{}", page(job, desk));
+        print!("{}", page(job, bench));
     }
     let busy = jobs.iter().any(|job| !job.entry.users.is_empty());
     if busy && clean.yes {
@@ -64,8 +64,8 @@ pub fn run(clean: &Clean, desk: &Desk) -> Result<(), String> {
     ))
 }
 
-fn page(job: &Job, desk: &Desk) -> String {
-    let mut text = head(&job.entry, desk.paint);
+fn page(job: &Job, bench: &Bench) -> String {
+    let mut text = head(&job.entry, bench.paint);
     if !job.entry.users.is_empty() {
         text.push_str(&format!(
             "  Atenção: aberta em {}. Apagar agora pode causar erros nesses programas.\n",

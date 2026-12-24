@@ -1,6 +1,8 @@
+use std::path::Path;
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use tri_core::entry::{Entry, Verdict};
+use tri_core::removal::{Block, Order, Trouble};
 use tri_core::standing::Standing;
 use tri_core::weight::Weight;
 
@@ -22,7 +24,7 @@ pub fn meaning(verdict: Verdict) -> &'static str {
         Verdict::Safe => "Todo o código já está na main ou no remoto.",
         Verdict::Here => "Parte do código só existe nesta máquina.",
         Verdict::Busy => "Há programas abertos na pasta.",
-        Verdict::Gone => "Só sobrou o registro no git. Para limpar: tri rm <worktree>",
+        Verdict::Gone => "Só sobrou o registro no git.",
     }
 }
 
@@ -85,6 +87,99 @@ pub fn shared(weight: Weight) -> Option<String> {
             size(weight.held)
         )
     })
+}
+
+pub fn fork(standing: &Standing) -> String {
+    match (&standing.base, standing.behind) {
+        (None, _) => "repo sem branch principal".to_owned(),
+        (Some(base), 0) => format!("em dia com a {base}"),
+        (Some(base), 1) => format!("1 commit novo na {base}"),
+        (Some(base), behind) => format!("{behind} commits novos na {base}"),
+    }
+}
+
+pub fn own(standing: &Standing) -> Option<String> {
+    let commits = many(standing.ahead, "commit");
+    match (&standing.base, standing.alone + standing.loose) {
+        (_, 1..) => Some(code(standing)),
+        (Some(base), _) if standing.landed && standing.ahead > 0 => {
+            Some(format!("{commits}, conteúdo já está na {base}"))
+        }
+        _ if standing.landed => None,
+        (Some(base), _) => Some(format!("{commits} no remoto, sem merge na {base}")),
+        (None, _) => Some(format!("{commits} no remoto")),
+    }
+}
+
+pub fn loss(entry: &Entry, order: Order) -> Vec<String> {
+    let Some(standing) = &entry.standing else {
+        return Vec::new();
+    };
+    let mut lost = Vec::new();
+    if standing.loose > 0 {
+        lost.push(format!("{} sem commit", many(standing.loose, "arquivo")));
+    }
+    if standing.alone > 0 && (order.branch || entry.tree.branch.is_none()) {
+        lost.push(format!("{} sem push", many(standing.alone, "commit")));
+    }
+    lost
+}
+
+pub fn barrier(block: &Block) -> String {
+    match block {
+        Block::Locked => "está travada com git worktree lock.".to_owned(),
+        Block::Busy(users) => format!(
+            "está aberta em {}. Feche antes de apagar.",
+            users.join(", ")
+        ),
+        Block::Base(base) => {
+            format!("usa {base}, o branch principal do repo, que não pode ser apagado.")
+        }
+        Block::Unread => {
+            "não pôde ser lida, então não dá para saber o que seria perdido.".to_owned()
+        }
+        Block::Loose(files) => format!(
+            "tem {} sem commit, que seriam perdidos.",
+            many(*files, "arquivo")
+        ),
+        Block::Adrift(commits) => format!(
+            "tem {} fora de qualquer branch, que seriam perdidos.",
+            many(*commits, "commit")
+        ),
+        Block::Branch(commits) => format!(
+            "tem {} sem push, que seriam perdidos com o branch.",
+            many(*commits, "commit")
+        ),
+    }
+}
+
+pub fn trouble(trouble: &Trouble) -> String {
+    match trouble {
+        Trouble::Changed => {
+            "não foi apagada, porque mudou depois da pergunta. Confira o estado atual e tente de novo."
+                .to_owned()
+        }
+        Trouble::Blocked(block) => format!("não foi apagada: {}", barrier(block)),
+        Trouble::Tree(error) => format!("não foi apagada. O git respondeu: {error}"),
+        Trouble::Branch(error) => {
+            format!("foi apagada, mas o branch ficou. O git respondeu: {error}")
+        }
+    }
+}
+
+pub fn upper(text: &str) -> String {
+    let mut letters = text.chars();
+    letters
+        .next()
+        .map_or_else(String::new, |first| first.to_uppercase().to_string())
+        + letters.as_str()
+}
+
+pub fn short(path: &Path, home: &Path) -> String {
+    match path.strip_prefix(home) {
+        Ok(inner) => format!("~/{}", inner.display()),
+        Err(_) => path.display().to_string(),
+    }
 }
 
 pub fn many(count: usize, thing: &str) -> String {

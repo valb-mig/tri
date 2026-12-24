@@ -18,6 +18,7 @@ const HEADS: [&str; COLUMNS] = [
     "Última mudança",
     "Tamanho",
 ];
+const CLEAR: &str = "Para limpar: tri rm <worktree>";
 const MARK: &str = " *";
 const NOTE: &str =
     "* Tem arquivos ignorados pelo git, como .env, que são apagados junto. Veja com tri show.";
@@ -69,6 +70,9 @@ fn block(group: &Group, wide: &[usize; COLUMNS], paint: Paint) -> String {
         paint.title(group.verdict, title(group.verdict)),
         paint.soft(meaning(group.verdict))
     );
+    if group.verdict == Verdict::Gone {
+        block.push_str(&format!("{}\n", paint.soft(CLEAR)));
+    }
     for row in &group.rows {
         block.push_str(&line(row, wide, paint));
     }

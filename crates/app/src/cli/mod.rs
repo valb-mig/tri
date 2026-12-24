@@ -10,54 +10,48 @@ mod remove;
 mod show;
 mod text;
 
-use std::env;
 use std::io::{self, IsTerminal as _, Write as _};
 use std::path::Path;
 use std::process::ExitCode;
 
 use clap::Parser as _;
 use tri_core::entry::Entry;
-use tri_core::survey::Survey;
 use tri_core::tree;
-use tri_infra::disk::Home;
-use tri_infra::git::Cli;
-use tri_infra::process::Proc;
 
 use args::{Line, Task};
 use paint::Paint;
 
-struct Desk {
-    home: Home,
+use crate::machine::Machine;
+
+struct Bench {
+    machine: Machine,
     paint: Paint,
 }
 
-impl Desk {
-    fn survey(&self) -> Survey<'_> {
-        Survey {
-            git: &Cli,
-            disk: &self.home,
-            programs: &Proc,
-        }
-    }
+pub enum Next {
+    Window,
+    Exit(ExitCode),
 }
 
-pub fn run() -> ExitCode {
-    let line = Line::parse();
-    let desk = Desk {
-        home: Home(env::home_dir().unwrap_or_default()),
+pub fn run() -> Next {
+    let Some(task) = Line::parse().task else {
+        return Next::Window;
+    };
+    let bench = Bench {
+        machine: Machine::here(),
         paint: Paint::new(io::stdout().is_terminal()),
     };
-    let done = match &line.task {
-        Task::Ls(list) => list::run(list, &desk),
-        Task::Show(show) => show::run(show, &desk),
-        Task::Clean(clean) => clean::run(clean, &desk),
-        Task::Rm(remove) => remove::run(remove, &desk),
+    let done = match &task {
+        Task::Ls(list) => list::run(list, &bench),
+        Task::Show(show) => show::run(show, &bench),
+        Task::Clean(clean) => clean::run(clean, &bench),
+        Task::Rm(remove) => remove::run(remove, &bench),
     };
     match done {
-        Ok(()) => ExitCode::SUCCESS,
+        Ok(()) => Next::Exit(ExitCode::SUCCESS),
         Err(error) => {
             eprintln!("tri: {error}");
-            ExitCode::FAILURE
+            Next::Exit(ExitCode::FAILURE)
         }
     }
 }

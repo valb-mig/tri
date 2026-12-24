@@ -1,0 +1,220 @@
+#[path = "../../../infra/tests/shop/mod.rs"]
+mod shop;
+
+use std::cell::RefCell;
+use std::path::PathBuf;
+use std::rc::Rc;
+
+use gpui_kit::component::{Root, WindowExt as _};
+use gpui_kit::test::TestWindowExt as _;
+use gpui_kit::{
+    AppContext as _, Entity, SharedString, TestAppContext, VisualTestContext, px, size,
+};
+use shop::Shop;
+use tri_core::entry::Verdict;
+use tri_core::tree;
+use tri_infra::disk::Home;
+
+use super::{Desk, Kind, bind};
+use crate::machine::Machine;
+use crate::theme;
+
+struct Bench<'a> {
+    desk: Entity<Desk>,
+    cx: &'a mut VisualTestContext,
+}
+
+fn open<'a>(shop: &Shop, cx: &'a mut TestAppContext) -> Bench<'a> {
+    cx.executor().allow_parking();
+    cx.update(|cx| {
+        gpui_kit::init(cx);
+        theme::install(cx);
+        bind(cx);
+    });
+    let machine = Machine {
+        home: Home(shop.root.clone()),
+    };
+    let slot = Rc::new(RefCell::new(None));
+    let kept = slot.clone();
+    let (_, cx) = cx.add_window_view(|window, cx| {
+        let desk = cx.new(|cx| Desk::new(machine, window, cx));
+        *kept.borrow_mut() = Some(desk.clone());
+        Root::new(desk, window, cx)
+    });
+    cx.simulate_resize(size(px(1280.), px(860.)));
+    cx.run_until_parked();
+    let desk = slot.borrow_mut().take().unwrap();
+    Bench { desk, cx }
+}
+
+impl Bench<'_> {
+    fn click(&mut self, id: impl Into<SharedString>) {
+        let id = id.into();
+        self.cx.update(|window, cx| {
+            window.render_frame(cx);
+            window.click(id, cx);
+        });
+        self.cx.run_until_parked();
+    }
+
+    fn part(&mut self, kind: Kind, paths: &[PathBuf]) {
+        let desk = self.desk.clone();
+        self.cx.update(|window, cx| {
+            desk.update(cx, |desk, cx| desk.part(kind, paths, window, cx));
+        });
+        self.cx.run_until_parked();
+    }
+
+    fn names(&mut self, verdict: Verdict) -> Vec<String> {
+        self.desk.read_with(self.cx, |desk, _| {
+            let entries = desk.entries.iter();
+            let entries = entries.filter(|entry| entry.verdict() == verdict);
+            entries.map(|entry| tree::name(&entry.tree.path)).collect()
+        })
+    }
+
+    fn asking(&mut self) -> bool {
+        self.cx.update(|window, cx| window.has_active_dialog(cx))
+    }
+}
+
+#[gpui_kit::test]
+fn the_board_shows_every_tree_by_answer(cx: &mut TestAppContext) {
+    let shop = Shop::open("desk-board");
+    shop.grow("done", "main");
+    shop.grow("work", "main");
+    shop.write("work", "note.txt", "note\n");
+    let mut desk = open(&shop, cx);
+    assert_eq!(desk.names(Verdict::Safe), ["done"]);
+    assert_eq!(desk.names(Verdict::Here), ["work"]);
+    let weighed = desk.desk.read_with(desk.cx, |desk, _| desk.weighed);
+    assert!(weighed);
+}
+
+#[gpui_kit::test]
+fn removing_asks_first_and_then_the_list_forgets_it(cx: &mut TestAppContext) {
+    let shop = Shop::open("desk-remove");
+    let done = shop.grow("done", "main");
+    let mut desk = open(&shop, cx);
+    desk.part(Kind::Remove, std::slice::from_ref(&done));
+    assert!(desk.asking() && done.exists());
+    desk.click("remove-now");
+    assert!(!done.exists());
+    assert!(!desk.asking());
+    assert!(desk.names(Verdict::Safe).is_empty());
+}
+
+#[gpui_kit::test]
+fn cancelling_keeps_the_tree(cx: &mut TestAppContext) {
+    let shop = Shop::open("desk-cancel");
+    let done = shop.grow("done", "main");
+    let mut desk = open(&shop, cx);
+    desk.part(Kind::Remove, std::slice::from_ref(&done));
+    desk.click("close");
+    assert!(!desk.asking());
+    assert!(done.exists());
+}
+
+#[gpui_kit::test]
+fn loose_work_offers_to_free_space_instead(cx: &mut TestAppContext) {
+    let shop = Shop::open("desk-instead");
+    shop.write("main", ".git/info/exclude", "target\n");
+    let work = shop.grow("work", "main");
+    shop.write("work", "note.txt", "note\n");
+    shop.write("work", "target/app", "app\n");
+    let mut desk = open(&shop, cx);
+    desk.part(Kind::Remove, std::slice::from_ref(&work));
+    desk.click("instead");
+    assert!(work.join("target").exists());
+    desk.click("clean-now");
+    assert!(!work.join("target").exists());
+    assert!(work.join("note.txt").exists());
+}
+
+#[gpui_kit::test]
+fn what_changed_while_the_question_was_open_stays(cx: &mut TestAppContext) {
+    let shop = Shop::open("desk-changed");
+    let done = shop.grow("done", "main");
+    let mut desk = open(&shop, cx);
+    desk.part(Kind::Remove, std::slice::from_ref(&done));
+    shop.write("done", "late.txt", "late\n");
+    desk.click("remove-now");
+    assert!(done.join("late.txt").exists());
+    assert!(desk.asking());
+    assert_eq!(desk.names(Verdict::Here), ["done"]);
+}
+
+#[gpui_kit::test]
+fn checking_rows_adds_up_and_removes_only_them(cx: &mut TestAppContext) {
+    let shop = Shop::open("desk-check");
+    let paths = ["one", "two", "three"].map(|name| shop.grow(name, "main"));
+    let mut desk = open(&shop, cx);
+    let chosen = |desk: &mut Bench| desk.desk.read_with(desk.cx, |desk, _| desk.chosen.len());
+    let pick = |path: &PathBuf| SharedString::from(format!("pick {}", path.display()));
+    desk.click(pick(&paths[0]));
+    desk.click(pick(&paths[1]));
+    assert_eq!(chosen(&mut desk), 2);
+    assert!(desk.desk.read_with(desk.cx, |desk, _| desk.page.is_none()));
+    desk.click(pick(&paths[1]));
+    assert_eq!(chosen(&mut desk), 1);
+    desk.click(pick(&paths[2]));
+    desk.click("remove-chosen");
+    assert!(desk.asking() && paths[0].exists());
+    desk.click("remove-now");
+    assert!(!paths[0].exists() && paths[1].exists() && !paths[2].exists());
+    assert_eq!(chosen(&mut desk), 0);
+}
+
+#[gpui_kit::test]
+fn the_group_check_takes_all_and_escape_lets_go(cx: &mut TestAppContext) {
+    let shop = Shop::open("desk-all");
+    for name in ["one", "two"] {
+        shop.grow(name, "main");
+    }
+    let mut desk = open(&shop, cx);
+    let chosen = |desk: &mut Bench| desk.desk.read_with(desk.cx, |desk, _| desk.chosen.len());
+    desk.click("Pode apagar");
+    assert_eq!(chosen(&mut desk), 2);
+    desk.click("Pode apagar");
+    assert_eq!(chosen(&mut desk), 0);
+    desk.click("Pode apagar");
+    desk.cx.simulate_keystrokes("escape");
+    assert_eq!(chosen(&mut desk), 0);
+}
+
+#[gpui_kit::test]
+fn a_tree_that_would_lose_work_cannot_be_checked(cx: &mut TestAppContext) {
+    let shop = Shop::open("desk-locked");
+    let work = shop.grow("work", "main");
+    let done = shop.grow("done", "main");
+    shop.write("work", "note.txt", "note\n");
+    let mut desk = open(&shop, cx);
+    let chosen = |desk: &mut Bench| desk.desk.read_with(desk.cx, |desk, _| desk.chosen.clone());
+    desk.click(SharedString::from(format!("pick {}", work.display())));
+    assert!(chosen(&mut desk).is_empty());
+    desk.click(SharedString::from(format!("pick {}", done.display())));
+    shop.write("done", "late.txt", "late\n");
+    let view = desk.desk.clone();
+    view.update(desk.cx, |desk, cx| desk.load(cx));
+    desk.cx.run_until_parked();
+    assert!(chosen(&mut desk).is_empty());
+}
+
+#[gpui_kit::test]
+fn a_page_reads_its_changes_and_closes_when_the_tree_goes(cx: &mut TestAppContext) {
+    let shop = Shop::open("desk-page");
+    let work = shop.grow("work", "main");
+    shop.write("work", "note.txt", "note\n");
+    let desk = open(&shop, cx);
+    let view = desk.desk.clone();
+    view.update(desk.cx, |desk, cx| desk.visit(&work, cx));
+    desk.cx.run_until_parked();
+    let read = view.read_with(desk.cx, |desk, _| {
+        desk.page.as_ref().map(|page| page.files_read())
+    });
+    assert_eq!(read, Some(Some(1)));
+    shop.git("main", &["worktree", "remove", "--force", "../work"]);
+    view.update(desk.cx, |desk, cx| desk.load(cx));
+    desk.cx.run_until_parked();
+    assert!(view.read_with(desk.cx, |desk, _| desk.page.is_none()));
+}

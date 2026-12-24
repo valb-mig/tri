@@ -8,7 +8,7 @@ use tri_core::weight::Weight;
 
 use super::paint::Paint;
 use super::{full, inner};
-use crate::words::{ago, drift, many, reason, shared, size, title};
+use crate::words::{ago, drift, many, reason, shared, short, size, title, upper};
 
 const SHOWN: usize = 20;
 
@@ -28,10 +28,7 @@ pub fn show(entry: &Entry, detail: &Detail, home: &Path, paint: Paint, now: u64)
 
 fn head(entry: &Entry, home: &Path, paint: Paint) -> String {
     let path = &entry.tree.path;
-    let path = match path.strip_prefix(home) {
-        Ok(inner) => format!("~/{}", inner.display()),
-        Err(_) => path.display().to_string(),
-    };
+    let path = short(path, home);
     let branch = entry.tree.branch.as_deref();
     format!(
         "{}\n{} {}\n{} {path}\n{} {}\n",
@@ -62,14 +59,6 @@ fn answer(entry: &Entry, paint: Paint, now: u64) -> String {
         text.push_str(&format!("Última mudança {}.\n", ago(standing.touched, now)));
     }
     text
-}
-
-fn upper(text: &str) -> String {
-    let mut letters = text.chars();
-    letters
-        .next()
-        .map_or_else(String::new, |first| first.to_uppercase().to_string())
-        + letters.as_str()
 }
 
 fn changes(entry: &Entry, detail: &Detail, paint: Paint) -> String {

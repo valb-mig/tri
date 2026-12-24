@@ -8,22 +8,28 @@ use tri_infra::git::Cli;
 
 use super::args::Show;
 use super::paint::Paint;
-use super::{Desk, find, json, page, print};
+use super::{Bench, find, json, page, print};
 use crate::words::now;
 
-pub fn run(show: &Show, desk: &Desk) -> Result<(), String> {
-    print(&read(show, desk)?)
+pub fn run(show: &Show, bench: &Bench) -> Result<(), String> {
+    print(&read(show, bench)?)
 }
 
-fn read(show: &Show, desk: &Desk) -> Result<String, String> {
-    let survey = desk.survey();
-    let spots = find::trees(slice::from_ref(&show.tree), &desk.home, &survey)?;
+fn read(show: &Show, bench: &Bench) -> Result<String, String> {
+    let survey = bench.machine.survey();
+    let spots = find::trees(slice::from_ref(&show.tree), &bench.machine.home, &survey)?;
     let entry = survey.entries(&spots).remove(0);
     let detail = survey.detail(&entry).map_err(|error| error.to_string())?;
     match &show.diff {
-        Some(file) => patches(&entry, &detail, file.as_deref(), desk.paint),
+        Some(file) => patches(&entry, &detail, file.as_deref(), bench.paint),
         None if show.json => Ok(json::show(&entry, &detail)),
-        None => Ok(page::show(&entry, &detail, &desk.home.0, desk.paint, now())),
+        None => Ok(page::show(
+            &entry,
+            &detail,
+            &bench.machine.home.0,
+            bench.paint,
+            now(),
+        )),
     }
 }
 

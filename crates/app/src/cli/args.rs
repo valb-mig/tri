@@ -6,11 +6,12 @@ use clap::{Args, Parser, Subcommand};
 #[command(
     name = "tri",
     version,
-    about = "Lista as worktrees do git nesta máquina e mostra quais dá para apagar"
+    about = "Lista as worktrees do git nesta máquina e mostra quais dá para apagar",
+    after_help = "Sem comando, abre a janela."
 )]
 pub struct Line {
     #[command(subcommand)]
-    pub task: Task,
+    pub task: Option<Task>,
 }
 
 #[derive(Subcommand)]

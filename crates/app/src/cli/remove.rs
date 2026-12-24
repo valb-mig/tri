@@ -1,21 +1,21 @@
 use tri_core::entry::Entry;
-use tri_core::removal::{Block, Order, Trouble};
+use tri_core::removal::{Block, Order};
 use tri_core::stray::gather;
 use tri_core::tree;
 
 use super::args::Remove;
-use super::{Desk, ask, find, full, head, inner};
-use crate::words::{many, reason, shared, size, title};
+use super::{Bench, ask, find, full, head, inner};
+use crate::words::{self, barrier, loss, reason, shared, size, title};
 
 const SHOWN: usize = 8;
 
-pub fn run(remove: &Remove, desk: &Desk) -> Result<(), String> {
-    let survey = desk.survey();
+pub fn run(remove: &Remove, bench: &Bench) -> Result<(), String> {
+    let survey = bench.machine.survey();
     let order = Order {
         lose: remove.lose,
         branch: remove.branch,
     };
-    let spots = find::trees(&remove.trees, &desk.home, &survey)?;
+    let spots = find::trees(&remove.trees, &bench.machine.home, &survey)?;
     let entries = survey.entries(&spots);
     let blocked: Vec<String> = entries
         .iter()
@@ -25,7 +25,7 @@ pub fn run(remove: &Remove, desk: &Desk) -> Result<(), String> {
         return Err(format!("nada foi apagado.\n{}", blocked.join("\n")));
     }
     for entry in &entries {
-        print!("{}", page(entry, order, desk));
+        print!("{}", page(entry, order, bench));
     }
     let freed = entries.iter().map(|entry| entry.weight.freed()).sum();
     if !remove.yes && !ask::sure(&question(entries.len(), freed))? {
@@ -36,7 +36,7 @@ pub fn run(remove: &Remove, desk: &Desk) -> Result<(), String> {
         let name = tree::name(&entry.tree.path);
         match survey.remove(entry, order) {
             Ok(()) => println!("{name}: worktree apagada.{}", fate(entry, order)),
-            Err(trouble) => failed.push(format!("{name}: {}", said(&trouble, entry))),
+            Err(trouble) => failed.push(format!("{name} {}", words::trouble(&trouble))),
         }
     }
     if failed.is_empty() {
@@ -46,8 +46,8 @@ pub fn run(remove: &Remove, desk: &Desk) -> Result<(), String> {
     }
 }
 
-fn page(entry: &Entry, order: Order, desk: &Desk) -> String {
-    let paint = desk.paint;
+fn page(entry: &Entry, order: Order, bench: &Bench) -> String {
+    let paint = bench.paint;
     let verdict = entry.verdict();
     let mut text = format!(
         "{}  {}: {}\n",
@@ -55,21 +55,18 @@ fn page(entry: &Entry, order: Order, desk: &Desk) -> String {
         paint.title(verdict, title(verdict)),
         reason(entry)
     );
-    let mut lost = |what: String| {
-        let what = format!("Você vai perder {what}.");
-        text.push_str(&format!("  {}\n", paint.removed(&what)));
-    };
-    if let Some(standing) = &entry.standing {
-        if standing.loose > 0 {
-            lost(format!("{} sem commit", many(standing.loose, "arquivo")));
-        }
-        match (&entry.tree.branch, standing.alone) {
-            (_, 0) => {}
-            (Some(branch), _) if !order.branch => {
-                text.push_str(&format!("  Os commits continuam no branch {branch}.\n"));
-            }
-            (_, commits) => lost(format!("{} sem push", many(commits, "commit"))),
-        }
+    for lost in loss(entry, order) {
+        let lost = format!("Você vai perder {lost}.");
+        text.push_str(&format!("  {}\n", paint.removed(&lost)));
+    }
+    let alone = entry.standing.as_ref().map_or(0, |one| one.alone);
+    if let Some(branch) = entry
+        .tree
+        .branch
+        .as_ref()
+        .filter(|_| alone > 0 && !order.branch)
+    {
+        text.push_str(&format!("  Os commits continuam no branch {branch}.\n"));
     }
     if let Some(shared) = shared(entry.weight) {
         text.push_str(&format!("  {shared}\n"));
@@ -115,60 +112,32 @@ fn fate(entry: &Entry, order: Order) -> String {
 fn refusal(entry: &Entry, block: &Block) -> String {
     let name = full(entry);
     let folder = entry.tree.path.display();
+    let mut hints = Vec::new();
     match block {
-        Block::Locked => format!(
-            "{name} está travada com git worktree lock.\n  \
-             Para destravar: git worktree unlock {folder}"
-        ),
-        Block::Busy(users) => format!(
-            "{name} está aberta em {}. Feche antes de apagar.",
-            users.join(", ")
-        ),
-        Block::Base(base) => {
-            format!("{base} é o branch principal de {name}. Rode sem --branch.")
+        Block::Locked => hints.push(format!("Para destravar: git worktree unlock {folder}")),
+        Block::Busy(_) => {}
+        Block::Base(_) | Block::Branch(_) => {
+            hints.push("Para manter o branch, rode sem --branch.".to_owned());
         }
-        Block::Unread => format!(
-            "Não foi possível ler o estado de {name}.\n  \
-             Para apagar mesmo assim: tri rm {name} --lose"
-        ),
-        Block::Loose(files) => {
-            let mut text = format!(
-                "{name} tem {} sem commit.\n  \
-                 Para apagar e perder esse trabalho: tri rm {name} --lose",
-                many(*files, "arquivo")
-            );
+        Block::Unread => hints.push(format!("Para apagar mesmo assim: tri rm {name} --lose")),
+        Block::Loose(_) => {
+            hints.push(format!(
+                "Para apagar e perder esse trabalho: tri rm {name} --lose"
+            ));
             if entry.weight.build > entry.weight.held {
-                text.push_str(&format!(
-                    "\n  Para liberar {} e manter o código: tri clean {name}",
-                    size(entry.weight.build.saturating_sub(entry.weight.held))
+                hints.push(format!(
+                    "Para liberar {} e manter o código: tri clean {name}",
+                    size(entry.weight.build - entry.weight.held)
                 ));
             }
-            text
         }
-        Block::Adrift(commits) => format!(
-            "{name} tem {} fora de qualquer branch.\n  \
-             Para guardar: git -C {folder} switch -c <branch>",
-            many(*commits, "commit")
-        ),
-        Block::Branch(commits) => format!(
-            "O branch de {name} tem {} sem push. Rode sem --branch para manter o branch.",
-            many(*commits, "commit")
-        ),
+        Block::Adrift(_) => hints.push(format!("Para guardar: git -C {folder} switch -c <branch>")),
     }
-}
-
-fn said(trouble: &Trouble, entry: &Entry) -> String {
-    match trouble {
-        Trouble::Changed => {
-            "não foi apagada, porque mudou depois da pergunta. Rode de novo para ver o estado atual"
-                .to_owned()
-        }
-        Trouble::Blocked(block) => format!("não foi apagada.\n{}", refusal(entry, block)),
-        Trouble::Tree(error) => format!("o git não conseguiu apagar: {error}"),
-        Trouble::Branch(error) => {
-            format!("worktree apagada, mas o git não conseguiu apagar o branch: {error}")
-        }
+    let mut text = format!("{name} {}", barrier(block));
+    for hint in hints {
+        text.push_str(&format!("\n  {hint}"));
     }
+    text
 }
 
 #[cfg(test)]

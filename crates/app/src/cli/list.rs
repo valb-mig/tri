@@ -3,13 +3,13 @@ use tri_core::spread::spread;
 use tri_infra::git::Cli;
 
 use super::args::List;
-use super::{Desk, find, json, print, text};
+use super::{Bench, find, json, print, text};
 use crate::words::now;
 
-pub fn run(list: &List, desk: &Desk) -> Result<(), String> {
+pub fn run(list: &List, bench: &Bench) -> Result<(), String> {
     let repos = match list.repo.as_deref() {
-        Some(wanted) => find::repos(wanted, &desk.home),
-        None => desk.home.repos(),
+        Some(wanted) => find::repos(wanted, &bench.machine.home),
+        None => bench.machine.home.repos(),
     };
     if let (Some(wanted), true) = (&list.repo, repos.is_empty()) {
         return Err(format!("nenhum repo chamado {wanted} tem worktrees"));
@@ -24,13 +24,13 @@ pub fn run(list: &List, desk: &Desk) -> Result<(), String> {
             }
         }
     }
-    let survey = desk.survey();
+    let survey = bench.machine.survey();
     let found = survey.spots(&repos);
     find::warn(&found.failed);
     let entries = survey.entries(&found.items);
     print(&if list.json {
         json::list(&entries)
     } else {
-        text::list(&entries, desk.paint, now())
+        text::list(&entries, bench.paint, now())
     })
 }
