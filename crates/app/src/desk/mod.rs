@@ -96,6 +96,7 @@ pub struct Desk {
     notice: Option<String>,
     page: Option<Page>,
     chosen: HashSet<PathBuf>,
+    folded: HashSet<PathBuf>,
     sidebar: bool,
     room: Size<Pixels>,
     focus: FocusHandle,
@@ -124,6 +125,7 @@ impl Desk {
             notice: None,
             page: None,
             chosen: HashSet::new(),
+            folded: HashSet::new(),
             sidebar: true,
             room: Size::default(),
             focus,
@@ -244,6 +246,13 @@ impl Desk {
             } else {
                 self.chosen.remove(path);
             }
+        }
+        cx.notify();
+    }
+
+    fn fold(&mut self, repo: &Path, cx: &mut Context<Self>) {
+        if !self.folded.remove(repo) {
+            self.folded.insert(repo.to_owned());
         }
         cx.notify();
     }
