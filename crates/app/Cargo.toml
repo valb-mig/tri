@@ -13,4 +13,8 @@ workspace = true
 tri-core.workspace = true
 tri-infra.workspace = true
 clap.workspace = true
+gpui-kit.workspace = true
 serde_json.workspace = true
+
+[dev-dependencies]
+gpui-kit = { workspace = true, features = ["test-support"] }
