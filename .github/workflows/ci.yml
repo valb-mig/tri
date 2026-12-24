@@ -9,12 +9,10 @@ permissions:
   contents: read
 
 jobs:
-  check:
+  linux:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v7
-        with:
-          fetch-depth: 0
       - run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends \
@@ -26,4 +24,13 @@ jobs:
       - uses: extractions/setup-just@v4
       - run: just check
       - run: just test
-      - run: just build
+
+  windows:
+    runs-on: windows-2025
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions-rust-lang/setup-rust-toolchain@v2
+        with:
+          rustflags: ""
+      - run: cargo clippy --workspace --all-targets --locked -- -D warnings
+      - run: cargo test --workspace --locked --no-fail-fast

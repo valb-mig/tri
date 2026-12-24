@@ -2,20 +2,18 @@ name: Release
 
 on:
   push:
-    branches: [release]
+    branches: [release, valb-mig/windows]
 
 concurrency:
-  group: release
-  cancel-in-progress: false
+  group: release-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref_name != 'release' }}
 
 permissions:
   contents: write
 
 jobs:
-  publish:
+  linux:
     runs-on: ubuntu-24.04
-    env:
-      GH_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -33,6 +31,52 @@ jobs:
       - run: just test
       - run: just build
       - run: deploy/pack.sh
+      - uses: actions/upload-artifact@v7
+        with:
+          name: linux
+          path: release/
+
+  windows:
+    runs-on: windows-2025
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions-rust-lang/setup-rust-toolchain@v2
+        with:
+          rustflags: ""
+      - run: cargo clippy --workspace --all-targets --locked -- -D warnings
+      - run: cargo test --workspace --locked --no-fail-fast
+      - run: cargo build --release --locked -p tri
+      - run: deploy/pack.ps1
+      - name: instala, usa, atualiza e desinstala
+        run: deploy/check.ps1
+      - if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: prints
+          path: prints/
+      - uses: actions/upload-artifact@v7
+        with:
+          name: windows
+          path: |
+            release/tri-setup.exe
+            release/tri-windows-x86_64.zip
+            release/install.ps1
+
+  publish:
+    if: github.ref_name == 'release'
+    needs: [linux, windows]
+    runs-on: ubuntu-24.04
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: "{linux,windows}"
+          path: release
+          merge-multiple: true
       - run: deploy/version.sh >> "$GITHUB_ENV"
       - run: |
           git tag "v$version"
