@@ -218,3 +218,31 @@ fn a_page_reads_its_changes_and_closes_when_the_tree_goes(cx: &mut TestAppContex
     desk.cx.run_until_parked();
     assert!(view.read_with(desk.cx, |desk, _| desk.page.is_none()));
 }
+
+#[gpui_kit::test]
+fn a_repo_folds_and_visiting_a_tree_opens_it_again(cx: &mut TestAppContext) {
+    let shop = Shop::open("desk-fold");
+    let done = shop.grow("done", "main");
+    let mut desk = open(&shop, cx);
+    let view = desk.desk.clone();
+    let repo = view.read_with(desk.cx, |desk, _| desk.entries[0].repo.clone());
+    let id = SharedString::from(format!("repo {}", repo.display()));
+    let expanded = |desk: &mut Bench| {
+        desk.cx.update(|window, cx| {
+            window.render_frame(cx);
+            window.find(id.clone()).expanded()
+        })
+    };
+    assert_eq!(expanded(&mut desk), Some(true));
+    desk.click(id.clone());
+    assert_eq!(expanded(&mut desk), Some(false));
+    view.update(desk.cx, |desk, cx| desk.load(cx));
+    desk.cx.run_until_parked();
+    assert_eq!(expanded(&mut desk), Some(false));
+    desk.click(id.clone());
+    assert_eq!(expanded(&mut desk), Some(true));
+    desk.click(id.clone());
+    view.update(desk.cx, |desk, cx| desk.visit(&done, cx));
+    desk.cx.run_until_parked();
+    assert_eq!(expanded(&mut desk), Some(true));
+}

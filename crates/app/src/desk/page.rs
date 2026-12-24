@@ -96,6 +96,9 @@ impl Desk {
             files: FILES,
             reading: None,
         });
+        if let Some(repo) = self.shown().map(|entry| entry.repo.clone()) {
+            self.folded.remove(&repo);
+        }
         self.reread(cx);
         cx.notify();
     }

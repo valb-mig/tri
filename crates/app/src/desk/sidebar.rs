@@ -1,6 +1,7 @@
 use std::path::Path;
 
 use gpui_kit::component::button::{Button, ButtonVariants as _};
+use gpui_kit::component::collapsible::Collapsible;
 use gpui_kit::component::{Icon, Sizable as _, StyledExt as _};
 use gpui_kit::prelude::*;
 use gpui_kit::*;
@@ -78,25 +79,43 @@ impl Desk {
             .child(self.foot(cx))
     }
 
-    fn repo(&self, repo: &Path, cx: &mut Context<Self>) -> Div {
+    fn repo(&self, repo: &Path, cx: &mut Context<Self>) -> impl IntoElement + use<> {
         let trees = self.entries.iter().filter(|entry| entry.repo == repo);
-        div()
-            .flex()
-            .flex_col()
-            .gap(px(2.))
+        let open = !self.folded.contains(repo);
+        let arrow = if open { Glyph::Down } else { Glyph::Right };
+        let id = SharedString::from(format!("repo {}", repo.display()));
+        let path = repo.to_owned();
+        Collapsible::new()
+            .motion_id(SharedString::from(format!("trees {}", repo.display())))
+            .open(open)
             .child(
-                div()
-                    .flex()
-                    .items_center()
-                    .gap(px(6.))
+                row(id, false)
+                    .role(Role::Button)
+                    .aria_label(tree::name(repo))
+                    .aria_expanded(open)
                     .h(theme::size(34.))
-                    .px_2()
                     .mt_1()
                     .font_semibold()
+                    .text_color(rgb(palette().ink))
                     .child(Icon::from(Glyph::Repo).size(theme::size(15.)))
-                    .child(div().flex_1().min_w_0().truncate().child(tree::name(repo))),
+                    .child(div().flex_1().min_w_0().truncate().child(tree::name(repo)))
+                    .child(
+                        Icon::from(arrow)
+                            .size(theme::size(14.))
+                            .text_color(rgb(palette().faded)),
+                    )
+                    .on_click(cx.listener(move |desk, _, _, cx| desk.fold(&path, cx)))
+                    .test_support(),
             )
-            .children(trees.map(|entry| self.leaf(entry, cx)))
+            .content(
+                div()
+                    .flex()
+                    .flex_col()
+                    .w_full()
+                    .gap(px(2.))
+                    .pt(px(2.))
+                    .children(trees.map(|entry| self.leaf(entry, cx))),
+            )
     }
 
     fn leaf(&self, entry: &Entry, cx: &mut Context<Self>) -> impl IntoElement + use<> {
