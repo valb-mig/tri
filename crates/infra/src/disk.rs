@@ -14,6 +14,7 @@ const OPEN: usize = usize::MAX;
 const HIDDEN: usize = 4;
 const INSIDE: usize = 2;
 
+#[derive(Clone)]
 pub struct Home(pub PathBuf);
 
 impl Disk for Home {

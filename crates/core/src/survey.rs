@@ -44,10 +44,16 @@ impl Survey<'_> {
 
     pub fn entries(&self, spots: &[Spot]) -> Vec<Entry> {
         let mut entries = self.glance(spots);
-        for entry in entries.iter_mut().filter(|entry| !entry.tree.gone) {
-            self.weigh(entry);
-        }
+        self.weigh(&mut entries);
         entries
+    }
+
+    pub fn weigh(&self, entries: &mut [Entry]) {
+        for entry in entries.iter_mut().filter(|entry| !entry.tree.gone) {
+            let (builds, stray) = self.builds(&entry.tree.path);
+            entry.weight = self.disk.weigh(&entry.tree.path, &builds);
+            entry.stray = stray;
+        }
     }
 
     pub fn glance(&self, spots: &[Spot]) -> Vec<Entry> {
@@ -108,12 +114,6 @@ impl Survey<'_> {
             users: users(&tree.path, programs),
             stray: Vec::new(),
         }
-    }
-
-    fn weigh(&self, entry: &mut Entry) {
-        let (builds, stray) = self.builds(&entry.tree.path);
-        entry.weight = self.disk.weigh(&entry.tree.path, &builds);
-        entry.stray = stray;
     }
 
     pub(crate) fn builds(&self, tree: &Path) -> (Vec<PathBuf>, Vec<PathBuf>) {
