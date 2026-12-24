@@ -1,9 +1,10 @@
 use std::collections::HashSet;
 use std::io;
-use std::path::PathBuf;
 
 use tri_core::detail::{Change, Commit, Kind, Lines};
 use tri_core::tree::Tree;
+
+use crate::os;
 
 const MAINS: [&str; 2] = ["main", "master"];
 
@@ -63,7 +64,7 @@ pub fn trees(out: &str) -> Vec<Tree> {
     for field in fields(out) {
         if let Some(path) = field.strip_prefix("worktree ") {
             list.push(Tree {
-                path: PathBuf::from(path),
+                path: os::native(path),
                 branch: None,
                 main: list.is_empty(),
                 locked: false,
@@ -93,7 +94,7 @@ pub fn changes(out: &str) -> Vec<Change> {
                 break;
             };
             list.push(Change {
-                path: PathBuf::from(path),
+                path: os::native(path),
                 kind: match raw.as_bytes().last() {
                     Some(b'A') => Kind::New,
                     Some(b'D') => Kind::Removed,
@@ -107,7 +108,7 @@ pub fn changes(out: &str) -> Vec<Change> {
         let mut cells = field.splitn(3, '\t');
         let mut number = || cells.next()?.parse().ok();
         let (added, removed) = (number(), number());
-        let path = cells.next().map(PathBuf::from);
+        let path = cells.next().map(os::native);
         let change = list
             .iter_mut()
             .find(|change| Some(&change.path) == path.as_ref());

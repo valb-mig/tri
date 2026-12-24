@@ -11,6 +11,8 @@ use tri_core::port::Git;
 use tri_core::standing::Standing;
 use tri_core::tree::Tree;
 
+use crate::os;
+
 const REFS: &str = "--format=%(refname)%00%(symref)";
 
 const PLAIN: [&str; 4] = [
@@ -23,13 +25,21 @@ const READABLE: u64 = 8 << 20;
 
 pub struct Cli;
 
+impl Cli {
+    pub fn found(&self) -> bool {
+        os::quiet(Command::new("git").arg("--version"))
+            .output()
+            .is_ok_and(|out| out.status.success())
+    }
+}
+
 impl Git for Cli {
     fn repo(&self, folder: &Path) -> io::Result<PathBuf> {
         let out = ask(
             folder,
             &["rev-parse", "--path-format=absolute", "--git-common-dir"],
         )?;
-        Ok(PathBuf::from(out.trim_end_matches('\n')))
+        Ok(os::native(out.trim_end_matches(['\r', '\n'])))
     }
 
     fn trees(&self, repo: &Path) -> io::Result<Vec<Tree>> {
@@ -91,7 +101,7 @@ impl Git for Cli {
             ],
         )?;
         Ok(read::fields(&out)
-            .map(|path| tree.join(path.trim_end_matches('/')))
+            .map(|path| tree.join(os::native(path.trim_end_matches('/'))))
             .collect())
     }
 
@@ -102,7 +112,7 @@ impl Git for Cli {
         let mut changes = read::changes(&ask(tree, &args)?);
         let others = ask(tree, &["ls-files", "--others", "--exclude-standard", "-z"])?;
         changes.extend(read::fields(&others).map(|path| Change {
-            path: PathBuf::from(path),
+            path: os::native(path),
             kind: Kind::New,
             tracked: false,
             lines: lines(&tree.join(path)),
@@ -126,7 +136,10 @@ impl Git for Cli {
     }
 
     fn patch(&self, tree: &Path, root: &str, change: &Change) -> io::Result<String> {
-        let path = change.path.to_string_lossy();
+        let path = change
+            .path
+            .to_string_lossy()
+            .replace('\\', if cfg!(windows) { "/" } else { "\\" });
         let mut args = vec!["diff"];
         args.extend(PLAIN);
         if change.tracked {
@@ -150,6 +163,7 @@ impl Git for Cli {
     }
 
     fn remove(&self, repo: &Path, tree: &Path, force: bool) -> io::Result<()> {
+        os::clear(tree)?;
         let mut call = command(repo, &["worktree", "remove"]);
         if force {
             call.arg("--force");
@@ -191,6 +205,7 @@ fn command(folder: &Path, args: &[&str]) -> Command {
         .env("GIT_TERMINAL_PROMPT", "0")
         .env("LC_ALL", "C")
         .stdin(Stdio::null());
+    os::quiet(&mut call);
     call
 }
 

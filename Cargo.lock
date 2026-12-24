@@ -7393,6 +7393,7 @@ name = "tri"
 version = "0.1.0"
 dependencies = [
  "clap",
+ "embed-resource",
  "gpui-kit",
  "serde_json",
  "tri-core",
@@ -7407,7 +7408,10 @@ version = "0.1.0"
 name = "tri-infra"
 version = "0.1.0"
 dependencies = [
+ "dunce",
+ "sysinfo",
  "tri-core",
+ "winapi-util",
 ]
 
 [[package]]

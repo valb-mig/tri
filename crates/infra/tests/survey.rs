@@ -1,7 +1,6 @@
 mod shop;
 
 use std::fs;
-use std::process::Command;
 
 use shop::Shop;
 use tri_core::detail::Kind;
@@ -12,14 +11,14 @@ use tri_core::survey::Survey;
 use tri_core::tree;
 use tri_infra::disk::Home;
 use tri_infra::git::Cli;
-use tri_infra::process::Proc;
+use tri_infra::os;
 
 fn survey(shop: &Shop) -> Vec<Entry> {
-    let home = Home(shop.root.clone());
+    let home = Home::new(shop.root.clone());
     let survey = Survey {
         git: &Cli,
         disk: &home,
-        programs: &Proc,
+        programs: &os::Machine,
     };
     let found = survey.spots(&home.repos());
     assert!(found.failed.is_empty(), "{:?}", found.failed);
@@ -116,11 +115,7 @@ fn the_survey_answers_for_every_tree_of_the_folder() {
     shop.write("safe", ".env", "KEY=1\n");
     shop.write("here", "note.txt", "note\n");
     fs::remove_dir_all(shop.path("gone")).unwrap();
-    let mut program = Command::new("sleep")
-        .arg("30")
-        .current_dir(shop.path("busy"))
-        .spawn()
-        .unwrap();
+    let mut program = shop.idle("busy");
     let entries = survey(&shop);
     program.kill().unwrap();
     program.wait().unwrap();
@@ -135,7 +130,7 @@ fn the_survey_answers_for_every_tree_of_the_folder() {
     assert_eq!(entry("safe").verdict(), Verdict::Safe);
     assert_eq!(entry("here").verdict(), Verdict::Here);
     assert_eq!(entry("busy").verdict(), Verdict::Busy);
-    assert_eq!(entry("busy").users, ["sleep"]);
+    assert_eq!(entry("busy").users, [shop::IDLE]);
     assert_eq!(entry("gone").verdict(), Verdict::Gone);
     assert_eq!(tree::name(&entry("safe").repo), "main");
     let weight = entry("safe").weight;

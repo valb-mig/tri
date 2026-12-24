@@ -1,7 +1,6 @@
 mod shop;
 
 use std::fs;
-use std::os::unix::fs::symlink;
 
 use shop::Shop;
 use tri_core::entry::Entry;
@@ -11,7 +10,7 @@ use tri_core::survey::Survey;
 use tri_core::tree;
 use tri_infra::disk::Home;
 use tri_infra::git::Cli;
-use tri_infra::process::Proc;
+use tri_infra::os;
 
 const PLAIN: Order = Order {
     lose: false,
@@ -27,16 +26,16 @@ const BRANCH: Order = Order {
 };
 
 fn with<T>(shop: &Shop, work: impl FnOnce(&Survey) -> T) -> T {
-    let home = Home(shop.root.clone());
+    let home = Home::new(shop.root.clone());
     work(&Survey {
         git: &Cli,
         disk: &home,
-        programs: &Proc,
+        programs: &os::Machine,
     })
 }
 
 fn entry(shop: &Shop, name: &str) -> Entry {
-    let repos = Home(shop.root.clone()).repos();
+    let repos = Home::new(shop.root.clone()).repos();
     with(shop, |survey| {
         let spots = survey.spots(&repos).items;
         survey
@@ -161,11 +160,7 @@ fn cleaning_takes_the_build_and_nothing_else() {
     shop.write("fix", ".env", "KEY=1\n");
     shop.write("fix", "data/base.sqlite", "rows\n");
     shop.write("fix", "note.txt", "note\n");
-    symlink(
-        shop.path("main/node_modules"),
-        shop.path("fix/node_modules"),
-    )
-    .unwrap();
+    shop.link("main/node_modules", "fix/node_modules");
 
     let fix = entry(&shop, "fix");
     let failed = with(&shop, |survey| {
@@ -205,7 +200,23 @@ fn files_linked_from_elsewhere_free_nothing() {
     let link = |from: &str, to: &str| fs::hard_link(shop.path(from), shop.path(to)).unwrap();
     link("store/lib.js", "fix/node_modules/lib.js");
     link("fix/node_modules/own.js", "fix/node_modules/twin.js");
-    let weight = Home(shop.root.clone()).weigh(&shop.path("fix"), &[]);
+    let weight = Home::new(shop.root.clone()).weigh(&shop.path("fix"), &[]);
     assert!(weight.total >= 2 << 20 && weight.total < 3 << 20);
     assert!(weight.held >= 1 << 20 && weight.held < 2 << 20);
+}
+
+#[test]
+fn a_link_to_another_folder_goes_and_what_it_points_to_stays() {
+    let shop = Shop::open("rm-link");
+    shop.write("main", ".git/info/exclude", "node_modules\n");
+    shop.write("store", "lib/index.js", "shared\n");
+    shop.grow("fix", "main");
+    shop.write("fix", "web/keep.txt", "keep\n");
+    shop.git("fix", &["add", "-A"]);
+    shop.git("fix", &["commit", "-q", "-m", "web"]);
+    shop.link("store", "fix/node_modules");
+    shop.link("store/lib", "fix/web/node_modules");
+    remove(&shop, &entry(&shop, "fix"), PLAIN).unwrap();
+    assert!(!shop.path("fix").exists());
+    assert!(shop.path("store/lib/index.js").exists());
 }

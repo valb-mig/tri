@@ -1,33 +1,53 @@
 use std::collections::HashMap;
-use std::fs::{self, DirEntry, Metadata};
+use std::fs::{self, DirEntry};
 use std::io;
-use std::os::unix::fs::MetadataExt as _;
 use std::path::{Path, PathBuf};
 
 use tri_core::port::Disk;
 use tri_core::spread::spread;
 use tri_core::weight::Weight;
 
-const BLOCK: u64 = 512;
-const CLOSED: [&str; 4] = [".git", "node_modules", "target", ".cache"];
+use crate::os::{self, Facts, Link};
+
+const CLOSED: [&str; 5] = [".git", "node_modules", "target", ".cache", "AppData"];
 const OPEN: usize = usize::MAX;
 const HIDDEN: usize = 4;
 const INSIDE: usize = 2;
+const BEYOND: usize = 4;
 
 #[derive(Clone)]
-pub struct Home(pub PathBuf);
+pub struct Home {
+    pub root: PathBuf,
+    beyond: Vec<PathBuf>,
+}
+
+impl Home {
+    pub fn new(root: PathBuf) -> Self {
+        Self {
+            root,
+            beyond: Vec::new(),
+        }
+    }
+
+    pub fn with(self, beyond: Vec<PathBuf>) -> Self {
+        Self { beyond, ..self }
+    }
+}
 
 impl Disk for Home {
     fn repos(&self) -> Vec<PathBuf> {
-        let Ok(device) = fs::metadata(&self.0).map(|root| root.dev()) else {
-            return Vec::new();
-        };
-        let start = Spot {
-            folder: self.0.clone(),
-            reach: OPEN,
-        };
-        let mut repos = descend(vec![start], |spot| look(spot, device));
+        let near = [(&self.root, OPEN)];
+        let far = self.beyond.iter().map(|folder| (folder, BEYOND));
+        let start = near.into_iter().chain(far).filter_map(|(folder, reach)| {
+            Some(Spot {
+                folder: folder.clone(),
+                reach,
+                device: os::device(&fs::metadata(folder).ok()?),
+            })
+        });
+        let mut repos = descend(start.collect(), look);
         repos.sort_unstable();
+        repos.dedup();
         repos
     }
 
@@ -38,47 +58,37 @@ impl Disk for Home {
         let start = vec![(tree.to_owned(), false)];
         let parts = descend(start, |(folder, build)| measure(folder, *build, builds));
         let mut weight = Weight::default();
-        let mut shared: HashMap<(u64, u64), (Link, u64)> = HashMap::new();
+        let mut shared: HashMap<(u64, u64), (Link, Weight, u64)> = HashMap::new();
         for part in parts {
             weight = weight + part.own;
-            for link in part.shared {
-                shared.entry(link.id).or_insert((link, 0)).1 += 1;
+            for (link, weight) in part.shared {
+                shared.entry(link.id).or_insert((link, weight, 0)).2 += 1;
             }
         }
         weight
             + shared
                 .into_values()
-                .map(|(link, seen)| Weight {
-                    held: if seen < link.count {
-                        link.weight.total
-                    } else {
-                        0
-                    },
-                    ..link.weight
+                .map(|(link, weight, seen)| Weight {
+                    held: if seen < link.count { weight.total } else { 0 },
+                    ..weight
                 })
                 .sum()
     }
 
     fn erase(&self, folder: &Path) -> io::Result<()> {
-        fs::remove_dir_all(folder)
+        os::erase(folder)
     }
 }
 
 struct Spot {
     folder: PathBuf,
     reach: usize,
+    device: u64,
 }
 
 struct Part {
     own: Weight,
-    shared: Vec<Link>,
-}
-
-#[derive(Clone, Copy)]
-struct Link {
-    id: (u64, u64),
-    count: u64,
-    weight: Weight,
+    shared: Vec<(Link, Weight)>,
 }
 
 fn descend<T: Sync + Send, R: Send>(
@@ -105,7 +115,7 @@ fn entries(folder: &Path) -> Vec<DirEntry> {
         .collect()
 }
 
-fn look(spot: &Spot, device: u64) -> (Vec<Spot>, Option<PathBuf>) {
+fn look(spot: &Spot) -> (Vec<Spot>, Option<PathBuf>) {
     let entries = entries(&spot.folder);
     let has = |name: &str| entries.iter().any(|entry| entry.file_name() == name);
     if has("HEAD") && has("objects") && has("refs") {
@@ -121,12 +131,15 @@ fn look(spot: &Spot, device: u64) -> (Vec<Spot>, Option<PathBuf>) {
     let inner = entries.iter().filter(|entry| {
         entry.file_type().is_ok_and(|kind| kind.is_dir())
             && !CLOSED.iter().any(|closed| entry.file_name() == *closed)
-            && entry.metadata().is_ok_and(|data| data.dev() == device)
+            && entry
+                .metadata()
+                .is_ok_and(|data| os::device(&data) == spot.device)
     });
     let inner = inner.map(|entry| {
         let hidden = entry.file_name().as_encoded_bytes().starts_with(b".");
         Spot {
             folder: entry.path(),
+            device: spot.device,
             reach: (reach - 1).min(if hidden { HIDDEN } else { OPEN }),
         }
     });
@@ -143,31 +156,21 @@ fn measure(folder: &Path, build: bool, builds: &[PathBuf]) -> (Vec<(PathBuf, boo
         let Ok(data) = entry.metadata() else {
             continue;
         };
-        if data.is_dir() {
-            let path = entry.path();
-            let build = build || builds.contains(&path);
-            part.own = part.own + size(&data, build);
-            inner.push((path, build));
-        } else if data.nlink() > 1 {
-            part.shared.push(Link {
-                id: (data.dev(), data.ino()),
-                count: data.nlink(),
-                weight: size(&data, build),
-            });
-        } else {
-            part.own = part.own + size(&data, build);
+        let Facts { bytes, link } = os::facts(&entry, &data);
+        let path = data.is_dir().then(|| entry.path());
+        let build = build || path.as_ref().is_some_and(|path| builds.contains(path));
+        let weight = Weight {
+            total: bytes,
+            build: if build { bytes } else { 0 },
+            held: 0,
+        };
+        match link {
+            Some(link) => part.shared.push((link, weight)),
+            None => part.own = part.own + weight,
         }
+        inner.extend(path.map(|path| (path, build)));
     }
     (inner, Some(part))
-}
-
-fn size(data: &Metadata, build: bool) -> Weight {
-    let total = data.blocks() * BLOCK;
-    Weight {
-        total,
-        build: if build { total } else { 0 },
-        held: 0,
-    }
 }
 
 #[cfg(test)]
@@ -204,7 +207,7 @@ mod tests {
         let mut wanted: Vec<PathBuf> = found.iter().map(|store| root.join(store)).collect();
         wanted.push(root.join("bare.git"));
         wanted.sort_unstable();
-        assert_eq!(Home(root.clone()).repos(), wanted);
+        assert_eq!(Home::new(root.clone()).repos(), wanted);
         fs::remove_dir_all(root).unwrap();
     }
 }

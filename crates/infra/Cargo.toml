@@ -11,3 +11,8 @@ workspace = true
 
 [dependencies]
 tri-core.workspace = true
+
+[target.'cfg(windows)'.dependencies]
+dunce.workspace = true
+sysinfo.workspace = true
+winapi-util.workspace = true
