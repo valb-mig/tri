@@ -1,8 +1,9 @@
 # tri
 
-Lista as worktrees do git na máquina e mostra quais dá para apagar. Para Linux. Em construção: por enquanto, só no terminal.
+Lista as worktrees do git na máquina e mostra quais dá para apagar. Janela e terminal, para Linux. Em construção.
 
 ```sh
+tri               # abre a janela
 tri ls            # todas, separando as que dá para apagar
 tri ls corvo      # só de um repo, pelo nome ou por uma pasta
 tri ls --fetch    # roda git fetch antes de comparar
@@ -31,11 +32,14 @@ Arquivos que o git ignora, como um `.env`, não têm cópia no repositório e s�
 
 `rm` e `clean` mostram o que vai ser apagado e pedem confirmação; `--yes` pula a pergunta. Antes de apagar, o tri lê a worktree de novo e desiste se algo mudou. Worktree em uso ou travada nunca sai, nem com `--lose`.
 
+Na janela, `Ctrl R` lê o disco de novo, `Esc` volta para a lista e `Ctrl B` esconde a lateral.
+
 ## Desenvolvimento
 
 Precisa de `git` 2.38 ou mais novo, `rustup` e `just`.
 
 ```sh
+just dev          # a janela
 just dev ls
 just check
 just test

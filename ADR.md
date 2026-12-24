@@ -63,3 +63,35 @@
 **Decision.** Todo texto usa palavras que quem usa git já conhece: commit, push, merge, branch, ignorado. Cada frase diz o que está acontecendo e, quando há o que fazer, mostra o comando.
 
 **Consequences.** A janela e o terminal usam as mesmas frases, em `app/src/words.rs`. Os nomes internos do código continuam curtos e não aparecem para o usuário.
+
+## ADR-009: Janela com GPUI Kit e a aparência do about
+
+**Context.** O tri e o about são do mesmo autor e devem parecer da mesma família. O about já resolveu fontes, cores e a moldura da janela com o `gpui-kit`.
+
+**Decision.** Usar o `gpui-kit` na mesma versão fixa (`=1.1.0`) e copiar do about só a parte usada do tema. O tema segue o do sistema.
+
+**Consequences.** Uma mudança de cor precisa ser feita nos dois. Se a cópia incomodar, o tema vira um crate comum. A primeira compilação do kit demora; `CARGO_BUILD_JOBS=4` evita encher a memória.
+
+## ADR-010: O galho
+
+**Context.** "63 commits atrás" é um número. Numa lista, comparar números de várias worktrees é lento.
+
+**Decision.** Cada worktree tem um desenho: em cima a main, embaixo a worktree. Quanto mais à esquerda ela se separa, mais a main andou. Se volta para a linha de cima, o conteúdo já entrou. Âmbar é o que só existe na máquina, e o círculo tracejado são arquivos sem commit. A distância cresce com a raiz do número, para 5 e 500 commits caberem no mesmo espaço.
+
+**Consequences.** O desenho compara, mas não mede: o número continua escrito ao lado. São no máximo cinco pontos por worktree.
+
+## ADR-011: A janela lê por trás e relê antes de apagar
+
+**Context.** Medir as pastas leva cerca de 2 s, ou mais de 10 s logo depois de ligar a máquina, e a lista envelhece enquanto a janela fica aberta.
+
+**Decision.** A lista aparece assim que o git responde, e os tamanhos entram depois. A janela lê de novo ao voltar para a frente, se a última leitura tem mais de 30 s. O diálogo de apagar lê a worktree ao abrir e outra vez ao confirmar. Para apagar várias, elas são marcadas na própria lista, e uma barra embaixo soma o que será liberado. A que perderia trabalho não pode ser marcada: só sai pela página dela.
+
+**Consequences.** Fechar o diálogo no meio não interrompe o que já foi confirmado. Nada é vigiado em tempo real, então parada a janela não gasta processador.
+
+## ADR-012: Diff lado a lado do kit
+
+**Context.** A primeira versão mostrava as linhas removidas e adicionadas numa coluna só, com código próprio. O `gpui-kit` já tem um componente de diff.
+
+**Decision.** Usar o `Diff` do kit, lado a lado, com as palavras alteradas em destaque e linhas compridas quebradas. Abaixo de 700 px de largura ele volta para uma coluna. As mudanças ocupam a largura toda da página, e o resumo e o tamanho ficam em cima.
+
+**Consequences.** Seleção, cópia e desenho só do que está visível vêm prontos. O componente rola por dentro e precisa de uma altura, estimada pelo número e pelo comprimento das linhas, até 560 px. As cores de sintaxe pedem um recurso extra do kit para cada linguagem e estão desligadas.
