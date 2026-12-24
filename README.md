@@ -1,4 +1,6 @@
-# tri
+<p align="center"><img src="assets/logo/icon.svg" width="96" alt="Ícone do tri: uma árvore com três galhos, cada um terminando num ponto, como os commits de um grafo do git"></p>
+
+<h1 align="center">tri</h1>
 
 Lista as worktrees do git na máquina e mostra quais dá para apagar. Janela e terminal, para Linux. Em construção.
 
