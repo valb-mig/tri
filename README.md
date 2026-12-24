@@ -2,7 +2,33 @@
 
 <h1 align="center">tri</h1>
 
-Lista as worktrees do git na máquina e mostra quais dá para apagar. Janela e terminal, para Linux. Em construção.
+<p align="center">Lista as worktrees do git na máquina e mostra quais dá para apagar sem perder trabalho. Para quem abre uma worktree por tarefa, ou deixa agentes de IA abrirem, e depois não sabe mais o que tem em cada uma. Janela e terminal, para Linux.</p>
+
+<p align="center"><img src="docs/images/list.png" width="820" alt="A lista: quatro worktrees que podem ser apagadas, duas delas marcadas, e a barra embaixo dizendo que isso libera 1,4 GB"></p>
+
+## O que faz
+
+- **Separa o que pode ir.** Uma worktree só aparece em "Pode apagar" quando todo o código está na main ou no remoto, mesmo que tenha entrado por squash.
+- **Mostra o atraso.** Quanto a main andou desde que ela se separou, num desenho e em número.
+- **Mostra o que mudou.** Arquivos com diff lado a lado, commits com e sem push, e os arquivos ignorados pelo git, que não têm cópia no repositório.
+- **Libera espaço.** Apaga várias de uma vez, ou só pastas como `target` e `node_modules`, mantendo o código.
+- **Não perde trabalho.** Lê a worktree de novo antes de apagar e desiste se algo mudou. Worktree em uso ou travada nunca sai, e o branch fica.
+
+<p align="center"><img src="docs/images/diff.png" width="820" alt="Uma worktree aberta, com o diff de um arquivo lado a lado"></p>
+
+## Instalar
+
+Requisitos: Linux x86_64, `git` 2.38 ou mais novo e driver Vulkan. Para compilar, `rustup` e `just`.
+
+```sh
+git clone https://github.com/valb-mig/tri
+cd tri
+just install
+```
+
+Instala em `~/.local`, sem root, com a entrada no menu do sistema. Rodar de novo atualiza. Para remover, apague `~/.local/bin/tri`, `~/.local/share/applications/tri.desktop` e `~/.local/share/icons/hicolor/scalable/apps/io.github.valb-mig.tri.svg`. O tri não guarda nada fora disso.
+
+## No terminal
 
 ```sh
 tri               # abre a janela
@@ -38,11 +64,15 @@ Na janela, `Ctrl R` lê o disco de novo, `Esc` volta para a lista e `Ctrl B` esc
 
 ## Desenvolvimento
 
-Precisa de `git` 2.38 ou mais novo, `rustup` e `just`.
-
 ```sh
 just dev          # a janela
 just dev ls
 just check
 just test
 ```
+
+A primeira compilação da janela demora. Com pouca memória, `CARGO_BUILD_JOBS=4 just build` ajuda. As decisões do projeto estão no [ADR.md](ADR.md).
+
+## Licença
+
+[MIT](LICENSE). As fontes Schibsted Grotesk e JetBrains Mono têm licença OFL, em `assets/fonts/`.
