@@ -54,7 +54,9 @@ if ($LASTEXITCODE -or (Test-Path "$demo\frete")) { throw 'o comando não apagou 
 $run = Start-Process "$app\unins000.exe" -ArgumentList '/SILENT' -PassThru
 Start-Sleep 3
 Shot 'desinstalador'
-Get-Process unins*, _iu* -ErrorAction SilentlyContinue | Stop-Process -Force
+$open = Get-Process unins*, _unins* -ErrorAction SilentlyContinue
+$open | Stop-Process -Force
+$open | Wait-Process -Timeout 10 -ErrorAction SilentlyContinue
 
 Run "$app\unins000.exe"
 Start-Sleep 2
