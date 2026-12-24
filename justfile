@@ -13,5 +13,8 @@ test:
 build:
     cargo build --release --locked -p tri
 
+install:
+    deploy/install.sh
+
 sweep:
     cargo sweep --time 14

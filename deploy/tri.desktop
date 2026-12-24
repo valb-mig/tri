@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=tri
+GenericName=Worktrees do git
+Comment=Lista as worktrees do git e mostra quais dá para apagar
+Exec=__BIN__
+Icon=io.github.valb-mig.tri
+Terminal=false
+Categories=Development;RevisionControl;
+Keywords=git;worktree;branch;disco;espaço;
+StartupNotify=true
+StartupWMClass=tri
