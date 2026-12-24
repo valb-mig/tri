@@ -68,8 +68,8 @@ pub fn large(standing: &Standing) -> impl IntoElement + use<> {
         move |bounds, (), window, cx| {
             let wide = bounds.size.width.into();
             let shape = shape(&standing, wide, PAGE);
-            commits(&shape, &standing, bounds.origin, window);
             paint(&shape, &standing, bounds.origin, PAGE, window);
+            commits(&shape, &standing, bounds.origin, window);
             labels(&shape, &standing, bounds, window, cx);
         },
     )

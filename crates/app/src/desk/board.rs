@@ -27,6 +27,7 @@ const ROOMY: Pixels = px(860.);
 const SNUG: Pixels = px(620.);
 const WHEN: f32 = 96.;
 const HEAVY: f32 = 104.;
+const SAID: f32 = 232.;
 const PICK: f32 = 32.;
 const ROW: f32 = 60.;
 const LOCKED: f32 = 0.35;
@@ -342,13 +343,16 @@ impl Desk {
                     None => div().w(px(branch::WIDTH)).into_any_element(),
                 })
             })
-            .child(two(
-                div()
-                    .font_medium()
-                    .text_color(rgb(color))
-                    .child(situation(entry)),
-                below,
-            ))
+            .child(
+                two(
+                    div()
+                        .font_medium()
+                        .text_color(rgb(color))
+                        .child(situation(entry)),
+                    below,
+                )
+                .when(wide, |this| this.min_w(theme::size(SAID))),
+            )
             .child(
                 div()
                     .id("stray")
