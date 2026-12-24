@@ -2,11 +2,11 @@ name: Release
 
 on:
   push:
-    branches: [release, valb-mig/windows]
+    branches: [release]
 
 concurrency:
-  group: release-${{ github.ref }}
-  cancel-in-progress: ${{ github.ref_name != 'release' }}
+  group: release
+  cancel-in-progress: false
 
 permissions:
   contents: write
