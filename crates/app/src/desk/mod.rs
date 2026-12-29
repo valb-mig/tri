@@ -7,10 +7,11 @@ mod tests;
 
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
+use std::time::Duration;
 
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::{
-    Icon, Root, Sizable as _, StyledExt as _, TITLE_BAR_HEIGHT, TitleBar, WindowExt as _,
+    Icon, Sizable as _, StyledExt as _, TITLE_BAR_HEIGHT, TitleBar, WindowExt as _,
     window_corner_radii, window_paddings,
 };
 use gpui_kit::prelude::*;
@@ -24,6 +25,7 @@ use tri_core::tree;
 use tri_infra::git::Cli;
 
 use crate::machine::Machine;
+use crate::shell;
 use crate::theme::{self, palette};
 use crate::ui::{self, Glyph};
 use crate::words::{GITLESS, now};
@@ -36,6 +38,7 @@ const SIDEBAR: Pixels = px(296.);
 const NARROW: Pixels = px(860.);
 const STALE: u64 = 30;
 const DIALOG: Pixels = px(520.);
+const REST: Duration = Duration::from_millis(500);
 
 actions!(desk, [Reload, Home, ToggleSidebar, Quit]);
 
@@ -67,25 +70,6 @@ pub fn rest(cx: &mut App) {
     }
 }
 
-pub fn open(cx: &mut App) {
-    let options = WindowOptions {
-        titlebar: Some(TitlebarOptions {
-            title: Some("tri".into()),
-            ..TitleBar::title_bar_options()
-        }),
-        window_decorations: Some(WindowDecorations::Client),
-        app_id: Some("tri".into()),
-        window_background: WindowBackgroundAppearance::Blurred,
-        window_min_size: Some(size(px(480.), px(400.))),
-        ..TitleBar::window_options()
-    };
-    cx.open_window(options, |window, cx| {
-        let desk = cx.new(|cx| Desk::new(Machine::here(), window, cx));
-        cx.new(|cx| Root::new(desk, window, cx).bg(transparent_black()))
-    })
-    .detach_and_log_err(cx);
-}
-
 pub struct Desk {
     machine: Machine,
     entries: Vec<Entry>,
@@ -99,6 +83,7 @@ pub struct Desk {
     folded: HashSet<PathBuf>,
     sidebar: bool,
     room: Size<Pixels>,
+    moving: Option<Task<()>>,
     focus: FocusHandle,
 }
 
@@ -113,6 +98,7 @@ impl Desk {
             }
         })
         .detach();
+        cx.observe_window_bounds(window, Self::moved).detach();
         let focus = cx.focus_handle();
         focus.focus(window, cx);
         let mut desk = Self {
@@ -128,10 +114,21 @@ impl Desk {
             folded: HashSet::new(),
             sidebar: true,
             room: Size::default(),
+            moving: None,
             focus,
         };
         desk.load(cx);
         desk
+    }
+
+    fn moved(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.moving = Some(cx.spawn_in(window, async move |desk, cx| {
+            cx.background_executor().timer(REST).await;
+            desk.update_in(cx, |desk, window, cx| {
+                desk.machine.frames.save(&shell::frame(window, cx)).ok();
+            })
+            .ok();
+        }));
     }
 
     pub fn load(&mut self, cx: &mut Context<Self>) {

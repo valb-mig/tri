@@ -1,6 +1,7 @@
 mod cli;
 mod desk;
 mod machine;
+mod shell;
 mod theme;
 mod ui;
 mod words;
@@ -13,6 +14,7 @@ use gpui_kit::component::set_locale;
 use tri_infra::os;
 
 use cli::Next;
+use machine::Machine;
 
 fn main() -> ExitCode {
     if let Next::Exit(code) = cli::run() {
@@ -38,7 +40,7 @@ fn main() -> ExitCode {
                 desk::rest(cx);
             })
             .detach();
-            desk::open(cx);
+            shell::open(Machine::here(), cx);
         });
     ExitCode::SUCCESS
 }

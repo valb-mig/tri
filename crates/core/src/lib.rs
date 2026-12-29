@@ -1,6 +1,7 @@
 pub mod build;
 pub mod detail;
 pub mod entry;
+pub mod frame;
 pub mod port;
 pub mod removal;
 pub mod spread;

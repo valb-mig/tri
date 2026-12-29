@@ -7409,6 +7409,7 @@ name = "tri-infra"
 version = "0.1.0"
 dependencies = [
  "dunce",
+ "serde_json",
  "sysinfo",
  "tri-core",
  "winapi-util",
