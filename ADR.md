@@ -28,9 +28,9 @@
 
 **Context.** Cada agente de IA guarda as sessões do próprio jeito.
 
-**Decision.** Uma worktree está em uso quando algum programa tem a pasta dela como diretório atual, lido de `/proc`.
+**Decision.** Uma worktree está em uso quando algum programa tem a pasta dela como diretório atual, lido de `/proc` no Linux.
 
-**Consequences.** Funciona com qualquer agente, terminal ou editor, sem código para cada um. Só no Linux, e não vê programas de outros usuários.
+**Consequences.** Funciona com qualquer agente, terminal ou editor, sem código para cada um. No Windows a pasta vem do `sysinfo` (ADR-013). Não vê programas de outros usuários.
 
 ## ADR-005: A diferença é o que a worktree fez
 
