@@ -31,14 +31,26 @@ curl -fsSL https://github.com/valb-mig/tri/releases/latest/download/install.sh |
 **Windows** 10 (1809) ou mais novo, de 64 bits: baixe o [`tri-setup.exe`](https://github.com/valb-mig/tri/releases/latest/download/tri-setup.exe) ou rode no PowerShell:
 
 ```powershell
-irm https://github.com/valb-mig/tri/releases/latest/download/install.ps1 | iex
+irm https://raw.githubusercontent.com/valb-mig/tri/main/deploy/install.ps1 | iex
 ```
 
 O instalador ainda não é assinado, então o SmartScreen pode avisar: "Mais informações", "Executar assim mesmo". Também há `tri-windows-x86_64.zip`, para usar sem instalar.
 
 Nos dois sistemas a instalação é só do seu usuário, sem administrador, com atalho no menu e o comando `tri`. Instalar de novo atualiza.
 
-Para remover, no Windows use Configurações, Aplicativos. No Linux, apague `~/.local/bin/tri`, `~/.local/share/applications/tri.desktop` e `~/.local/share/icons/hicolor/scalable/apps/io.github.valb-mig.tri.svg`. O tri não guarda nada fora disso.
+Para remover no Linux:
+
+```sh
+curl -fsSL https://github.com/valb-mig/tri/releases/latest/download/install.sh | bash -s -- --remove
+```
+
+No Windows, use Configurações, Aplicativos, ou rode no PowerShell:
+
+```powershell
+& ([scriptblock]::Create((irm https://raw.githubusercontent.com/valb-mig/tri/main/deploy/install.ps1))) -Remove
+```
+
+O tri só guarda o tamanho e a posição da janela, em `~/.local/share/tri` no Linux e `%LOCALAPPDATA%\tri` no Windows. Remover apaga isso também; seus repos e worktrees ficam como estão.
 
 ## No terminal
 
