@@ -55,6 +55,8 @@ Name: "{userdesktop}\tri"; Filename: "{app}\tri.exe"
 
 [UninstallDelete]
 Type: files; Name: "{app}\bin\tri.old"
+Type: files; Name: "{localappdata}\tri\frame.json"
+Type: dirifempty; Name: "{localappdata}\tri"
 
 [Code]
 const

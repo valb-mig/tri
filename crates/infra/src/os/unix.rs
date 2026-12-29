@@ -21,6 +21,13 @@ pub fn real(path: &Path) -> io::Result<PathBuf> {
     path.canonicalize()
 }
 
+pub fn data() -> PathBuf {
+    env::var_os("XDG_DATA_HOME")
+        .map(PathBuf::from)
+        .filter(|path| path.is_absolute())
+        .unwrap_or_else(|| env::home_dir().unwrap_or_default().join(".local/share"))
+}
+
 pub fn device(data: &Metadata) -> u64 {
     data.dev()
 }

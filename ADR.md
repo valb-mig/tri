@@ -119,3 +119,11 @@
 **Decision.** Usar o mesmo, com a árvore crescendo na abertura. As telas estão na v2 do mocha. Se o tri está aberto, o instalador fecha a janela; se ele está apagando uma worktree, espera e pergunta. Fechar a janela no meio de uma remoção também não para o trabalho, nos dois sistemas. A tela final avisa quando falta o Git.
 
 **Consequences.** As imagens têm o fundo pintado, porque o Inno troca transparência por preto: mudar a cor pede gerar de novo. `deploy/check.ps1` instala, usa, atualiza e desinstala no CI, com prints. A release só sai com Linux e Windows passando.
+
+## ADR-016: A janela lembra onde estava
+
+**Context.** O GPUI abre a janela com 1536×1095, cortada pelo monitor inteiro. Num Full HD ela ficava atrás da barra de tarefas, e toda vez abria igual.
+
+**Decision.** Fazer como no about: abrir no centro da área útil, com no máximo 90% dela, e guardar tamanho, posição, maximizada e monitor em `frame.json`, meio segundo depois da última mudança. O que não cabe mais, ou ficou num monitor desligado, abre como na primeira vez. O arquivo fica na pasta de dados do sistema e sai junto quando o tri é removido, porque não é trabalho de ninguém.
+
+**Consequences.** É a única coisa que o tri grava fora dos repos. Se não der para gravar, a janela só não lembra. No Wayland o app não escolhe a posição, então volta só o tamanho. Num ambiente tiling quem decide é o compositor.

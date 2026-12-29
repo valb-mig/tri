@@ -4,24 +4,36 @@ mod shop;
 use std::cell::RefCell;
 use std::path::PathBuf;
 use std::rc::Rc;
+use std::time::Duration;
 
 use gpui_kit::component::{Root, WindowExt as _};
 use gpui_kit::test::TestWindowExt as _;
 use gpui_kit::{
-    AppContext as _, Entity, SharedString, TestAppContext, VisualTestContext, px, size,
+    AppContext as _, Bounds, Entity, SharedString, TestAppContext, VisualTestContext, WindowBounds,
+    point, px, size,
 };
 use shop::Shop;
 use tri_core::entry::Verdict;
+use tri_core::frame::{Area, Frame};
 use tri_core::tree;
 use tri_infra::disk::Home;
+use tri_infra::frame::Frames;
 
 use super::{Desk, Kind, bind};
 use crate::machine::Machine;
+use crate::shell;
 use crate::theme;
 
 struct Bench<'a> {
     desk: Entity<Desk>,
     cx: &'a mut VisualTestContext,
+}
+
+fn machine(shop: &Shop) -> Machine {
+    Machine {
+        home: Home::new(shop.root.clone()),
+        frames: Frames::new(&shop.path("kept")),
+    }
 }
 
 fn open<'a>(shop: &Shop, cx: &'a mut TestAppContext) -> Bench<'a> {
@@ -31,9 +43,7 @@ fn open<'a>(shop: &Shop, cx: &'a mut TestAppContext) -> Bench<'a> {
         theme::install(cx);
         bind(cx);
     });
-    let machine = Machine {
-        home: Home::new(shop.root.clone()),
-    };
+    let machine = machine(shop);
     let slot = Rc::new(RefCell::new(None));
     let kept = slot.clone();
     let (_, cx) = cx.add_window_view(|window, cx| {
@@ -245,4 +255,70 @@ fn a_repo_folds_and_visiting_a_tree_opens_it_again(cx: &mut TestAppContext) {
     view.update(desk.cx, |desk, cx| desk.visit(&done, cx));
     desk.cx.run_until_parked();
     assert_eq!(expanded(&mut desk), Some(true));
+}
+
+fn opened(shop: &Shop, cx: &mut TestAppContext) -> WindowBounds {
+    cx.executor().allow_parking();
+    cx.update(|cx| {
+        gpui_kit::init(cx);
+        theme::install(cx);
+        shell::open(machine(shop), cx);
+    });
+    cx.run_until_parked();
+    let window = cx.windows()[0];
+    window
+        .update(cx, |_, window, _| window.window_bounds())
+        .unwrap()
+}
+
+fn keep(shop: &Shop, screen: Option<String>) {
+    let frame = Frame {
+        area: Area {
+            x: 40.,
+            y: 60.,
+            width: 900.,
+            height: 700.,
+        },
+        maximized: false,
+        screen,
+    };
+    machine(shop).frames.save(&frame).unwrap();
+}
+
+#[gpui_kit::test]
+fn the_first_window_opens_centered_and_inside_the_screen(cx: &mut TestAppContext) {
+    let shop = Shop::open("frame-first");
+    let bounds = Bounds::new(point(px(320.), px(110.)), size(px(1280.), px(860.)));
+    assert_eq!(opened(&shop, cx), WindowBounds::Windowed(bounds));
+}
+
+#[gpui_kit::test]
+fn the_window_opens_where_it_was_left(cx: &mut TestAppContext) {
+    let shop = Shop::open("frame-back");
+    let screen = cx.update(|cx| cx.primary_display().unwrap().uuid().unwrap());
+    keep(&shop, Some(screen.to_string()));
+    let bounds = Bounds::new(point(px(40.), px(60.)), size(px(900.), px(700.)));
+    assert_eq!(opened(&shop, cx), WindowBounds::Windowed(bounds));
+}
+
+#[gpui_kit::test]
+fn a_window_left_on_a_screen_that_is_gone_opens_as_the_first(cx: &mut TestAppContext) {
+    let shop = Shop::open("frame-gone");
+    keep(&shop, Some("gone".to_owned()));
+    let bounds = Bounds::new(point(px(320.), px(110.)), size(px(1280.), px(860.)));
+    assert_eq!(opened(&shop, cx), WindowBounds::Windowed(bounds));
+}
+
+#[gpui_kit::test]
+fn the_window_keeps_its_size_once_it_rests(cx: &mut TestAppContext) {
+    let shop = Shop::open("frame-rest");
+    let bench = open(&shop, cx);
+    bench.cx.simulate_resize(size(px(1000.), px(640.)));
+    bench.cx.simulate_resize(size(px(1010.), px(650.)));
+    assert_eq!(machine(&shop).frames.load(), None);
+    bench.cx.executor().advance_clock(Duration::from_secs(1));
+    bench.cx.run_until_parked();
+    let frame = machine(&shop).frames.load().unwrap();
+    assert_eq!((frame.area.width, frame.area.height), (1010., 650.));
+    assert!(!frame.maximized);
 }

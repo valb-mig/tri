@@ -37,6 +37,14 @@ pub fn real(path: &Path) -> io::Result<PathBuf> {
     dunce::canonicalize(path)
 }
 
+pub fn data() -> PathBuf {
+    let local = env::var_os("LOCALAPPDATA").map(PathBuf::from);
+    local.unwrap_or_else(|| {
+        let home = env::home_dir().unwrap_or_default();
+        home.join("AppData").join("Local")
+    })
+}
+
 pub fn device(_: &Metadata) -> u64 {
     0
 }
