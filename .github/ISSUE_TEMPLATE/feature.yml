@@ -1,0 +1,24 @@
+name: Ideia · Idea
+description: Algo que o tri deveria fazer · Something tri should do
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Qual o problema? · What's the problem?
+    validations:
+      required: true
+  - type: textarea
+    id: process
+    attributes:
+      label: Para algum processo? Se sim, qual e como? · Does it stop any process? If so, which and how?
+  - type: textarea
+    id: expected
+    attributes:
+      label: Qual o comportamento esperado? · What's the expected behavior?
+    validations:
+      required: true
+  - type: textarea
+    id: scope
+    attributes:
+      label: Fora do escopo · Out of scope

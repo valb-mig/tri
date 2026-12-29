@@ -1,0 +1,42 @@
+name: Bug
+description: Algo não funciona como deveria · Something isn't working
+labels: ["bug"]
+body:
+  - type: input
+    id: version
+    attributes:
+      label: Versão do tri · tri version
+    validations:
+      required: true
+  - type: input
+    id: system
+    attributes:
+      label: Sistema e ambiente · System and desktop
+      placeholder: Windows 11, Ubuntu 24.04 com GNOME, Arch com Hyprland
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Passos para reproduzir · Steps to reproduce
+      placeholder: |
+        1.
+        2.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: O que esperava · What you expected
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: O que aconteceu · What happened
+    validations:
+      required: true
+  - type: textarea
+    id: attachments
+    attributes:
+      label: Print, vídeo ou log · Screenshot, video or log
